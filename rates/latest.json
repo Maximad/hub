@@ -6,12 +6,12 @@
   "currency": "USD",
   "denomination": "SYP_NEW",
   "denomination_verification": "numeric_safety_bounds_and_manual_approval",
-  "buy_syp_per_usd": "154.0",
-  "sell_syp_per_usd": "154.5",
-  "source_timestamp_utc": "2026-11-28T13:28:10.257274Z",
-  "business_date_damascus": "2026-11-28",
-  "collected_at_utc": "2026-11-28T15:25:26.456699Z",
+  "buy_syp_per_usd": "157.0",
+  "sell_syp_per_usd": "157.75",
+  "source_timestamp_utc": "2026-11-29T15:18:15.365324Z",
+  "business_date_damascus": "2026-11-29",
+  "collected_at_utc": "2026-11-29T15:27:36.994907Z",
   "source_url": "https://lirascope.syria-cloud.sy/api/v1/rates/latest?currencies=USD&lang=en",
-  "raw_sha256": "cd5963922e0593580019d2ff7096284e2745502bb7ace68d6f2bb7c66b5658dc",
+  "raw_sha256": "9962047d2a7c64a50381bb16a636709d41a2a5e02fd26fba81e318f3e08ee023",
   "status": "unapproved"
 }
