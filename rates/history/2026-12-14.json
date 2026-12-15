@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "provider": "lirascope",
+  "reference_market": "marketRates",
+  "city": "unspecified",
+  "currency": "USD",
+  "denomination": "SYP_NEW",
+  "denomination_verification": "numeric_safety_bounds_and_manual_approval",
+  "buy_syp_per_usd": "157.25",
+  "sell_syp_per_usd": "157.75",
+  "source_timestamp_utc": "2026-12-14T14:14:11.073336Z",
+  "business_date_damascus": "2026-12-14",
+  "collected_at_utc": "2026-12-15T01:24:44.150320Z",
+  "source_url": "https://lirascope.syria-cloud.sy/api/v1/rates/latest?currencies=USD&lang=en",
+  "raw_sha256": "53a58055343b435de98e0944856c1bca6654eb1262e6c5e4cec9ea7b104465a5",
+  "status": "unapproved"
+}
