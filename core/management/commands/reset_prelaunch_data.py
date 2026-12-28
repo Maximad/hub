@@ -40,7 +40,7 @@ DELETE_MODELS = (
     'reservations.Reservation', 'vendors.VendorParticipation', 'events.EventMedia',
     'events.EventTicketType', 'events.Event',
     'core.HubVisitBrowserCredential', 'core.HubVisit',
-    'core.CurrencyEntrySnapshot', 'core.AuditEvent', 'core.ActivityLog',
+    'core.GuestJourney', 'core.CurrencyEntrySnapshot', 'core.AuditEvent', 'core.ActivityLog',
     'core.PostingReconciliationFailure', 'core.FinanceReviewItem',
     'core.FinanceReconciliationState', 'core.PostingEntry', 'core.PostingCommand',
     'core.PurchasePayment', 'core.PurchaseReturnLine', 'core.StockMovement',

@@ -4,7 +4,8 @@ from django.urls import include, path, re_path
 from core.views import public_homepage, public_discovery, event_attendance
 from core.views import menu
 from core.media_views import serve_media
-from core.views.staff_reports import staff_reports_home, staff_reports_day, staff_reports_day_csv, staff_product_margin_report, staff_product_margin_csv, staff_close_day, staff_close_day_print
+from core.services.guest_journey import observe
+from core.views.staff_reports import weekly_review, staff_reports_home, staff_reports_day, staff_reports_day_csv, staff_product_margin_report, staff_product_margin_csv, staff_close_day, staff_close_day_print
 from core.views.staff_internet import staff_internet, staff_internet_sale, staff_internet_start, staff_internet_session, staff_internet_end, staff_internet_cancel, staff_wifi, staff_fast_internet_approval, staff_internet_session_retry
 from core.views.internet_settings import internet_settings, internet_partner_save, internet_profile_save
 from core.views.staff_members import (staff_members, staff_member_new, staff_member_detail,
@@ -108,6 +109,7 @@ urlpatterns = [
     path('events/<uuid:uuid>/', public_homepage.event_detail, name='public_event_detail'),
     path('wifi/', wifi_entry, name='wifi_entry'),
     path('wifi/staff-login/', wifi_staff_login, name='wifi_staff_login'),
+    path('journey/', observe, name='guest_journey'),
     path('menu/', menu.menu_public, name='menu_public'),
     path('menu/table/<uuid:qr_token>/', menu.menu_table, name='menu_table'),
     path('visit/current/', current_visit, name='current_visit'),
@@ -232,6 +234,7 @@ urlpatterns = [
     path('staff/prep/batches/new/', staff_inventory.staff_prep_batch_new, name='staff_prep_batch_new'),
     path('staff/prep/batches/<int:batch_id>/', staff_inventory.staff_prep_batch_detail, name='staff_prep_batch_detail'),
     path('staff/reports/', staff_reports_home, name='staff_reports_home'),
+    path('staff/reports/week/', weekly_review, name='staff_weekly_review'),
     path('staff/reports/day/', staff_reports_day, name='staff_reports_day'),
     path('staff/reports/day.csv', staff_reports_day_csv, name='staff_reports_day_csv'),
     path('staff/reports/products/', staff_product_margin_report, name='staff_product_margin_report'),

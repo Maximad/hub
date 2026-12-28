@@ -179,6 +179,30 @@ class MemberAccountFlowTests(TestCase):
         self.client.force_login(waiter)
         self.assertEqual(self.client.get(new_url).status_code, 404)
 
+    @override_settings(MEMBER_LOGIN_DELIVERY_BACKEND='webhook',
+                       MEMBER_LOGIN_WEBHOOK_URL='https://example.test/member',
+                       MEMBER_LOGIN_WEBHOOK_TOKEN='test-only')
+    @patch('member_accounts.delivery.requests.post')
+    def test_configured_webhook_login_and_single_use(self, send):
+        self.assertContains(self.client.get(reverse('member_account_login')), 'name="phone"')
+        response, challenge = self.request_login(next_path=reverse('menu_public'))
+        self.assertEqual(response.status_code, 302)
+        send.assert_called_once()
+        data = send.call_args.kwargs
+        self.assertEqual(send.call_args.args[0], 'https://example.test/member')
+        self.assertEqual(data['headers']['Authorization'], 'Bearer test-only')
+        self.assertEqual(data['json']['challenge_id'], str(challenge.uuid))
+        self.assertEqual(data['json']['purpose'], 'member_login')
+        self.assertEqual(data['json']['phone'], self.member.phone)
+        self.assertNotContains(self.client.get(response.url), data['json']['code'])
+        verified = self.client.post(response.url, {'code': data['json']['code']})
+        self.assertRedirects(verified, reverse('menu_public'), fetch_redirect_response=False)
+        self.assertIn('hub_member_device', verified.cookies)
+        challenge.refresh_from_db()
+        self.assertIsNotNone(challenge.consumed_at)
+        retry = self.client.post(response.url, {'code': data['json']['code']})
+        self.assertNotIn('hub_member_device', retry.cookies)
+
     def test_passwordless_login_verifies_phone_and_creates_trusted_device(self):
         response, challenge = self.request_login(next_path=reverse('menu_public'))
         self.assertEqual(response.status_code, 302)

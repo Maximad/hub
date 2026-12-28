@@ -109,7 +109,8 @@ def attendance_form(request, uuid):
                 return redirect('public_attendance_receipt', uuid=row.uuid)
     elif request.method == 'POST':
         status = 400
-    return render(request, 'public/attendance_form.html', {'event': public_event(event, now=timezone.now()), 'form': form}, status=status)
+    return render(request, 'public/attendance_form.html', {'event': public_event(event, now=timezone.now()), 'form': form,
+        'response_window': settings.PUBLIC_ATTENDANCE_RESPONSE}, status=status)
 
 
 @never_cache
@@ -141,7 +142,7 @@ def attendance_receipt(request, uuid):
             return redirect('public_attendance_receipt', uuid=row.uuid)
     receipt = public_attendance_item(row)
     response = render(request, 'public/attendance_receipt.html', {
-        'receipt': receipt, 'error': error, 'account_linked': bool(row.account_id),
+        'receipt': receipt, 'response_window': settings.PUBLIC_ATTENDANCE_RESPONSE, 'error': error, 'account_linked': bool(row.account_id),
         'can_claim': bool(identity and owner and not row.account_id and row.owner_hash == owner),
         'claim_login': not identity and not row.account_id,
     }, status=409 if error else 200)

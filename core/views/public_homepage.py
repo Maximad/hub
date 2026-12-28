@@ -25,7 +25,10 @@ def require_public_release():
 def homepage(request):
     if not settings.PUBLIC_HOMEPAGE_ENABLED:
         return menu.dashboard(request)
-    return render(request, 'public/homepage.html', public_homepage_context())
+    from core.services.guest_journey import issue
+    context = public_homepage_context()
+    context['journey'] = issue(request, 'calendar' if context['events'] else 'empty')
+    return render(request, 'public/homepage.html', context)
 
 
 @never_cache

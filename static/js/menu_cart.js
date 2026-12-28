@@ -90,7 +90,7 @@
     cartSheetTrigger?.setAttribute('aria-expanded', 'false');
     if (cartSheetBackdrop) cartSheetBackdrop.hidden = true;
     document.body.classList.remove('public-menu-cart-open');
-    if (restoreFocus) cartSheetTrigger?.focus();
+    if (restoreFocus) (document.querySelector('[data-customer-cart]') || cartSheetTrigger)?.focus();
   }
 
   function isUncommittedNewModalControl(element) {
@@ -230,6 +230,12 @@
     const isDelivery = deliverySettings.enabled !== false && currentFulfillmentMode() === 'delivery';
     const deliveryFee = isDelivery && deliverySettings.feeMode === 'fixed' ? Math.max(Number(deliverySettings.fixedFee || 0), 0) : 0;
     if (deliveryFields) deliveryFields.hidden = !isDelivery;
+    const phone = form.querySelector('#customer-phone');
+    if (phone) {
+      phone.required = isDelivery && deliverySettings.requirePhone === true;
+      const hint = form.querySelector('[data-phone-hint]');
+      if (hint) hint.textContent = phone.required ? 'مطلوب للتوصيل' : 'اختياري';
+    }
     const deliveryAddressRequired = isDelivery && deliverySettings.requireAddress === true;
     if (deliveryAddress) {
       deliveryAddress.toggleAttribute('required', deliveryAddressRequired);
@@ -326,14 +332,45 @@
     updateItemModalPrice();
   });
 
+  const normalizeSearch = (value) => value.toLowerCase().normalize('NFD')
+    .replace(/[\u0640\u064B-\u065F\u0670]/g, '').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+  const searchIndex = cards.map(card => normalizeSearch(card.dataset.searchText || card.textContent || ''));
+  const emptyResults = form.querySelector('[data-search-empty]');
+  const menuSections = Array.from(form.querySelectorAll('.menu-sections-wrap > section, .staff-pos__section'));
+  const categoryLinks = document.querySelectorAll('.hub-v3-feature-nav a, [data-category-nav] a');
+
   function filterProducts() {
     if (!posSearch) return;
-    const query = posSearch.value.trim().toLowerCase();
-    cards.forEach((card) => {
-      const haystack = (card.dataset.searchText || card.textContent || '').toLowerCase();
-      card.hidden = Boolean(query) && !haystack.includes(query);
+    const query = normalizeSearch(posSearch.value);
+    let matches = 0;
+    cards.forEach((card, index) => {
+      card.hidden = Boolean(query) && !searchIndex[index].includes(query);
+      if (!card.hidden) matches += 1;
+    });
+    if (!emptyResults) return;
+    emptyResults.hidden = !query || matches > 0;
+    const recent = form.querySelector('[data-recent-products]');
+    if (recent) recent.hidden = Boolean(query);
+    menuSections.forEach(section => {
+      section.hidden = Boolean(query) && !section.querySelector('[data-product-card]:not([hidden])');
+    });
+    categoryLinks.forEach(link => {
+      const section = document.getElementById(link.hash.slice(1));
+      link.hidden = Boolean(query && section?.hidden);
+    });
+    document.querySelectorAll('.hub-v3-feature-nav, [data-category-nav]').forEach(nav => {
+      nav.hidden = Boolean(query) && !nav.querySelector('a:not([hidden])');
     });
   }
+
+  form.querySelector('[data-reset-search]')?.addEventListener('click', () => {
+    posSearch.value = '';
+    filterProducts();
+    posSearch.focus();
+  });
+  posSearch?.addEventListener('keydown', event => {
+    if (event.key === 'Enter') event.preventDefault();
+  });
 
   form.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { closeItemModal(); closeCartSheet(); }
@@ -363,7 +400,7 @@
   });
 
   form.addEventListener('input', (event) => {
-    if (event.target === posSearch) filterProducts();
+    if (event.target === posSearch) { filterProducts(); return; }
     if (event.target.matches('.menu-qty-input')) event.target.value = parseQuantity(event.target.value);
     if (event.target.matches('input, textarea') && !isUncommittedNewModalControl(event.target)) update();
     if (activeModalSource?.contains(event.target)) updateItemModalPrice();

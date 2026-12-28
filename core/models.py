@@ -523,7 +523,7 @@ class Order(TimeStampedModel, PublicCodeModel):
 
     @property
     def paid_syp(self):
-        return sum(payment.amount_syp for payment in self.payments.all() if payment.is_active and not payment.is_reversed and payment.method != Payment.Method.UNPAID)
+        return sum(payment.amount_syp for payment in self.payments.all() if payment.counts_toward_balance)
 
     @property
     def remaining_syp(self):
@@ -882,6 +882,18 @@ class Payment(TimeStampedModel, PublicCodeModel):
                 violation_error_message='حقول عكس الدفعة غير متناسقة.',
             ),
         ]
+
+    @property
+    def counts_toward_balance(self):
+        return self.is_active and not self.is_reversed and self.method != self.Method.UNPAID
+
+    @property
+    def counts_toward_balance(self):
+        return self.is_active and not self.is_reversed and self.method != self.Method.UNPAID
+
+    @property
+    def counts_toward_balance(self):
+        return self.is_active and not self.is_reversed and self.method != self.Method.UNPAID
 
     def clean(self):
         super().clean()
@@ -3162,3 +3174,13 @@ class HomepageFeature(TimeStampedModel):
             errors['image'] = 'اختر صورة أو صورة متحركة.'
         if errors:
             raise ValidationError(errors)
+
+
+class GuestJourney(models.Model):
+    """Short-lived funnel observations. No device ID, referrer, phone or query text."""
+    token = models.UUIDField(primary_key=True, editable=False)
+    business_date = models.DateField(db_index=True)
+    channel = models.CharField(max_length=16)
+    visit_intent = models.BooleanField(default=False)
+    takeaway = models.BooleanField(default=False)
+    order = models.OneToOneField(Order, null=True, on_delete=models.SET_NULL)

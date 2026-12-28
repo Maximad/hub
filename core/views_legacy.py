@@ -1,9 +1,12 @@
+from core.services.sales_reporting import add_order, add_session, day_range_utc as _day_range_utc, empty_day, report_orders
+from operations.services import current_business_date as reporting_date
 from django.db import DatabaseError, transaction
+import csv
 import logging
 import uuid
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
-from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db.models import Exists, OuterRef, Prefetch, Q, prefetch_related_objects
 from django.http import Http404, HttpResponse, JsonResponse
 from django.contrib import messages
 from django.contrib.auth import authenticate
@@ -74,7 +77,7 @@ def _parse_report_date(raw_date):
             return datetime.strptime(raw_date, '%Y-%m-%d').date()
         except ValueError:
             pass
-    return datetime.now(DAMASCUS_TZ).date()
+    return reporting_date()
 
 
 def _validate_phone_input(raw_value, field_label, errors, required=False):
@@ -86,12 +89,6 @@ def _validate_phone_input(raw_value, field_label, errors, required=False):
     if not PHONE_ALLOWED_PATTERN.match(value):
         errors[field_label] = f'{field_label} يجب أن يحتوي على أرقام فقط مع السماح بـ + والمسافات والشرطات والأقواس.'
     return value
-
-
-def _day_range_utc(report_date):
-    local_start = datetime.combine(report_date, time.min).replace(tzinfo=DAMASCUS_TZ)
-    local_end = local_start + timedelta(days=1)
-    return local_start.astimezone(ZoneInfo('UTC')), local_end.astimezone(ZoneInfo('UTC'))
 
 
 def _line_total_for_item(item):
@@ -190,105 +187,24 @@ def _parse_nonnegative_int(raw_value, default=0, maximum=None):
     return value
 
 
-def _build_day_report(report_date):
+def _build_day_report(report_date, *, include_finance=False):
     start_utc, end_utc = _day_range_utc(report_date)
-    orders = (
-        Order.objects.select_related('table', 'table__room')
-        .prefetch_related('items', 'payments', 'discounts', 'consumptions__discount')
-        .filter(created_at__gte=start_utc, created_at__lt=end_utc)
-        .order_by('-created_at')
-    )
     rows = []
-    sums = {
-        'orders_count': 0, 'gross_sales': 0, 'net_sales': 0, 'order_total': 0, 'subtotal_total': 0, 'delivery_fee_total': 0, 'paid_total': 0, 'remaining_total': 0,
-        'cash_total': 0, 'manual_transfer_total': 0, 'free_total': 0, 'discount_total': 0, 'discounts_syp': 0,
-        'cancelled_count': 0, 'cancelled_value': 0, 'served_or_paid_count': 0, 'unpaid_orders_count': 0, 'partial_orders_count': 0, 'partial_payments_syp': 0, 'non_cash_sales_syp': 0,
-        'delivery_order_count': 0, 'delivery_gross_sales': 0, 'delivery_fees_total': 0, 'unpaid_delivery_orders': 0, 'cancelled_delivery_orders': 0, 'takeaway_order_count': 0,
-        'estimated_cost_syp': 0, 'estimated_gross_margin_syp': 0, 'margin_known_sales_syp': 0, 'products_missing_cost_count': 0, 'comp_value_syp': 0, 'owner_personal_value_syp': 0,
-        'hub_hospitality_units': 0, 'owner_personal_units': 0,
-        'internet_workspace_sessions_count': 0, 'internet_workspace_raw_minutes': 0, 'internet_workspace_billable_minutes': 0, 'internet_workspace_revenue_syp': 0,
-        'internet_workspace_prepaid_minutes_used': 0, 'internet_workspace_metered_revenue_syp': 0, 'internet_workspace_cancelled_sessions': 0, 'internet_workspace_unpaid_orders': 0,
-    }
-    for order in orders:
+    sums = empty_day()
+    for order in report_orders(start_utc, end_utc):
+        methods = add_order(sums, order)
         total, paid, remaining, payment_label = _order_financials(order)
-        methods = {}
-        for payment in order.payments.all():
-            methods[payment.method] = methods.get(payment.method, 0) + payment.amount_syp
-        if order.is_delivery:
-            sums['delivery_order_count'] += 1
-            sums['delivery_gross_sales'] += total
-            sums['delivery_fees_total'] += max(order.delivery_fee_syp or 0, 0)
-            if remaining > 0:
-                sums['unpaid_delivery_orders'] += 1
-            if order.delivery_status == Order.DeliveryStatus.CANCELLED or order.status == Order.Status.CANCELLED:
-                sums['cancelled_delivery_orders'] += 1
-        if order.fulfillment_mode == Order.FulfillmentMode.TAKEAWAY:
-            sums['takeaway_order_count'] += 1
-        if order.status == Order.Status.CANCELLED:
-            sums['cancelled_count'] += 1
-            sums['cancelled_value'] += total
-        if order.status == Order.Status.SERVED or remaining == 0:
-            sums['served_or_paid_count'] += 1
-        if remaining > 0:
-            sums['unpaid_orders_count'] += 1
-        if paid > 0 and remaining > 0:
-            sums['partial_orders_count'] += 1
-            sums['partial_payments_syp'] += remaining
-        sums['orders_count'] += 1
-        sums['gross_sales'] += order.subtotal_syp + order.service_fee_syp + max(order.delivery_fee_syp or 0, 0)
-        sums['discounts_syp'] += order.discount_syp
-        active_consumptions = [
-            entry for entry in order.consumptions.all() if entry.discount.is_active
-        ]
-        owner_entries = [
-            entry for entry in active_consumptions
-            if entry.category == OrderConsumption.Category.OWNER_PERSONAL
-        ]
-        sums['owner_personal_units'] += sum(entry.quantity for entry in owner_entries)
-        sums['hub_hospitality_units'] += sum(
-            entry.quantity for entry in active_consumptions
-            if entry.category == OrderConsumption.Category.HUB_HOSPITALITY
-        )
-        owner_discount_ids = {entry.discount_id for entry in owner_entries}
-        sums['owner_personal_value_syp'] += sum(entry.retail_value_syp for entry in owner_entries)
-        sums['comp_value_syp'] += sum(
-            d.amount_syp for d in order.discounts.all()
-            if d.is_active and d.discount_type == OrderDiscount.DiscountType.COMP
-            and d.pk not in owner_discount_ids
-        )
-        for item in order.items.all():
-            im = item_margin(item, allow_current_product_cost=True)
-            if im['estimated_cost_syp'] is None:
-                sums['products_missing_cost_count'] += 1
-            else:
-                sums['estimated_cost_syp'] += im['estimated_cost_syp']
-                sums['estimated_gross_margin_syp'] += im['estimated_margin_syp']
-                sums['margin_known_sales_syp'] += im['revenue_syp']
-        sums['net_sales'] += total
-        sums['order_total'] += total
-        sums['subtotal_total'] += order.subtotal_syp
-        sums['delivery_fee_total'] += max(order.delivery_fee_syp or 0, 0)
-        sums['paid_total'] += paid
-        sums['remaining_total'] += remaining
-        sums['cash_total'] += methods.get(Payment.Method.CASH, 0)
-        sums['manual_transfer_total'] += methods.get(Payment.Method.MANUAL_TRANSFER, 0)
-        sums['free_total'] += methods.get(Payment.Method.FREE, 0)
-        sums['discount_total'] += methods.get(Payment.Method.MEMBER_DISCOUNT, 0)
-        sums['non_cash_sales_syp'] += methods.get(Payment.Method.MANUAL_TRANSFER, 0) + methods.get(Payment.Method.FREE, 0) + methods.get(Payment.Method.MEMBER_DISCOUNT, 0)
-        rows.append({'order': order, 'total': total, 'paid': paid, 'remaining': remaining, 'payment_label': payment_label, 'methods': methods})
-    sessions = InternetSession.objects.select_related('linked_order').filter(started_at__gte=start_utc, started_at__lt=end_utc)
-    for sess in sessions:
-        sums['internet_workspace_sessions_count'] += 1
-        sums['internet_workspace_raw_minutes'] += sess.effective_duration_minutes or 0
-        sums['internet_workspace_billable_minutes'] += sess.billable_minutes or 0
-        sums['internet_workspace_revenue_syp'] += sess.payable_total_syp or 0
-        sums['internet_workspace_prepaid_minutes_used'] += sess.member_minutes_used or 0
-        if sess.billing_mode == InternetSession.BillingMode.OPEN_METERED:
-            sums['internet_workspace_metered_revenue_syp'] += sess.payable_total_syp or 0
-        if sess.status == InternetSession.Status.CANCELLED:
-            sums['internet_workspace_cancelled_sessions'] += 1
-        if sess.linked_order_id and sess.status in {InternetSession.Status.UNPAID, InternetSession.Status.BILLED}:
-            sums['internet_workspace_unpaid_orders'] += 1
+        cancelled = order.status == Order.Status.CANCELLED
+        rows.append({
+            'order': order, 'total': 0 if cancelled else total,
+            'paid': 0 if cancelled else paid, 'remaining': 0 if cancelled else remaining,
+            'subtotal': 0 if cancelled else order.subtotal_syp,
+            'delivery_fee': 0 if cancelled else order.delivery_fee_syp,
+            'discount': 0 if cancelled else order.discount_syp,
+            'payment_label': payment_label, 'methods': methods,
+        })
+    for session in InternetSession.objects.filter(started_at__gte=start_utc, started_at__lt=end_utc):
+        add_session(sums, session)
     from core.finance import finance_summary_for_date
     finance = finance_summary_for_date(report_date, sums)
     sums.update({k: v for k, v in finance.items() if not hasattr(v, 'model')})
@@ -296,7 +212,10 @@ def _build_day_report(report_date):
     sums['avg_order_value'] = int(sums['order_total'] / sums['orders_count']) if sums['orders_count'] else 0
     sums['average_delivery_order_value'] = int(sums['delivery_gross_sales'] / sums['delivery_order_count']) if sums['delivery_order_count'] else 0
     sums['estimated_gross_margin_percent'] = round((sums['estimated_gross_margin_syp'] / sums['margin_known_sales_syp']) * 100, 2) if sums['margin_known_sales_syp'] else None
+    if include_finance:
+        return rows, sums, finance
     return rows, sums
+
 
 def dashboard(request):
     return render(request, 'core/dashboard.html')
@@ -1460,7 +1379,7 @@ def staff_cashier_discount(request, public_code):
 
 
 def _parse_range_dates(request):
-    today = datetime.now(DAMASCUS_TZ).date()
+    today = reporting_date()
     date_from = _parse_report_date(request.GET.get('date_from', '').strip() or today.isoformat())
     date_to = _parse_report_date(request.GET.get('date_to', '').strip() or date_from.isoformat())
     if date_to < date_from:
@@ -1515,7 +1434,7 @@ def _product_margin_context(request):
             row['known_cost'] = False
         else:
             row['estimated_cost_syp'] += margin['estimated_cost_syp']
-    discount_total = sum(o.discount_syp for o in Order.objects.filter(created_at__gte=start_utc, created_at__lt=end_utc).prefetch_related('discounts', 'items'))
+    discount_total = sum(o.discount_syp for o in Order.objects.filter(created_at__gte=start_utc, created_at__lt=end_utc).exclude(status=Order.Status.CANCELLED).prefetch_related('discounts', 'items'))
     cancelled_items = OrderItem.objects.filter(order__created_at__gte=start_utc, order__created_at__lt=end_utc, order__status=Order.Status.CANCELLED)
     cancelled_by_product = {}
     for item in cancelled_items:
@@ -1564,7 +1483,7 @@ def _product_margin_context(request):
 
 @require_staff_capability('reports')
 def staff_reports_home(request):
-    today = datetime.now(DAMASCUS_TZ).date()
+    today = reporting_date()
     _rows, sums = _build_day_report(today)
     return render(request, 'staff/reports_home.html', {'report_date': today, 'sums': sums})
 
@@ -1582,16 +1501,35 @@ def staff_reports_day_csv(request):
     rows, _sums = _build_day_report(report_date)
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = f'attachment; filename="report-{report_date.isoformat()}.csv"'
-    response.write('display_number,created_at,fulfillment_mode,delivery_status,delivery_fee,delivery_phone,delivery_address,location,status,subtotal,total,paid,remaining,payment_methods,session_type,billing_mode,raw_minutes,billable_minutes,calculated_total,linked_order,payment_status\n')
+    writer = csv.writer(response)
+    writer.writerow([
+        'display_number', 'created_at', 'fulfillment_mode', 'delivery_status', 'delivery_fee',
+        'delivery_phone', 'delivery_address', 'location', 'status', 'subtotal', 'total', 'paid',
+        'remaining', 'payment_methods', 'session_type', 'billing_mode', 'raw_minutes',
+        'billable_minutes', 'calculated_total', 'linked_order', 'payment_status', 'cancelled_value_syp',
+    ])
+    prefetch_related_objects([row['order'] for row in rows], Prefetch(
+        'internet_sessions', queryset=InternetSession.objects.order_by('pk'), to_attr='report_sessions',
+    ))
     for row in rows:
         order = row['order']
-        methods_txt = '; '.join(f'{k}:{v}' for k, v in row['methods'].items())
-        table_name = order.location_label
-        session = order.internet_sessions.first()
-        session_cols = ''
+        methods = '; '.join(f'{key}:{value}' for key, value in row['methods'].items())
+        session = next(iter(order.report_sessions), None)
+        session_cols = ['', '', '', '', '', '', '']
         if session:
-            session_cols = f'{session.get_session_type_display()},{session.get_billing_mode_display()},{session.effective_duration_minutes or 0},{session.billable_minutes or 0},{session.calculated_total_syp},{order.display_number},{session.get_status_display()}'
-        response.write(f'{order.display_number},{order.created_at.isoformat()},{order.get_fulfillment_label()},{order.get_delivery_status_display()},{order.delivery_fee_syp},"{order.delivery_phone}","{order.delivery_address}",{table_name},{order.get_status_display()},{order.subtotal_syp},{row["total"]},{row["paid"]},{row["remaining"]},"{methods_txt}",{session_cols}\n')
+            session_cols = [
+                session.get_session_type_display(), session.get_billing_mode_display(),
+                session.effective_duration_minutes or 0, session.billable_minutes or 0,
+                0 if session.status == InternetSession.Status.CANCELLED else session.calculated_total_syp,
+                order.display_number, session.get_status_display(),
+            ]
+        writer.writerow([
+            order.display_number, order.created_at.isoformat(), order.get_fulfillment_label(),
+            order.get_delivery_status_display(), row['delivery_fee'], order.delivery_phone,
+            order.delivery_address, order.location_label, order.get_status_display(), row['subtotal'],
+            row['total'], row['paid'], row['remaining'], methods, *session_cols,
+            order.total_syp if order.status == Order.Status.CANCELLED else 0,
+        ])
     return response
 
 
@@ -2114,7 +2052,7 @@ def _create_order_for_internet_session(request, session, mark_paid=False):
         existing_paid = _paid_total(order.payments.all())
         amount = max(session.payable_total_syp - existing_paid, 0)
         if amount:
-            payment = collect_order_payment(order, PostingContext(business_date=timezone.localdate(),idempotency_key=f'internet-session:{session.pk}:payment:{amount}',channel='internet'), amount, Payment.Method.CASH)
+            payment = collect_order_payment(order, PostingContext(business_date=reporting_date(),idempotency_key=f'internet-session:{session.pk}:payment:{amount}',channel='internet'), amount, Payment.Method.CASH)
             session.linked_payment = payment
             session.status = InternetSession.Status.PAID
             session.save(update_fields=['linked_payment', 'status', 'updated_at'])

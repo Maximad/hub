@@ -39,7 +39,7 @@
           {% endfor %}
         </select>
       </div>
-      <div class="staff-pos__account-field"><label for="visit_id"><strong>الفاتورة / الحساب</strong></label><select class="hub-input" name="visit_id" id="visit_id" aria-describedby="pos-account-help pos-account-status" required><option value="">اختر الحساب أو فاتورة منفصلة</option><option value="separate" {% if form_values.visit_id == 'separate' %}selected{% endif %}>فاتورة منفصلة جديدة — اختيار صريح</option>{% for visit in open_visits %}<option value="{{ visit.pk }}" data-table-id="{{ visit.table_id|default:'' }}" data-balance="{{ visit.pos_remaining_syp }}" {% if selected_visit_id == visit.pk|stringformat:'s' or form_values.visit_id == visit.pk|stringformat:'s' %}selected{% endif %}>جلسة {{ visit.display_number }} — {{ visit.table|default:'داخل المكان' }} — متبقي {{ visit.pos_remaining_syp|format_syp }}</option>{% endfor %}</select><p class="hub-help-text" id="pos-account-help">الحساب مرتبط بالطاولة المحددة فقط. اختر فاتورة مفتوحة أو أكّد فاتورة منفصلة؛ لن نربط الطلب تلقائياً بحساب آخر. يمكن فتح حساب قديم من صفحة الجلسات.</p><p class="hub-help-text" id="pos-account-status" role="status" aria-live="polite"></p></div>
+      <div class="staff-pos__account-field"><label for="visit_id"><strong>الفاتورة / الحساب</strong></label><select class="hub-input" name="visit_id" id="visit_id" aria-describedby="pos-account-help pos-account-status" required><option value="">اختر الحساب أو فاتورة منفصلة</option><option value="separate" {% if form_values.visit_id == 'separate' %}selected{% endif %}>فاتورة منفصلة جديدة — اختيار صريح</option>{% for visit in open_visits %}<option value="{{ visit.pk }}" data-table-id="{{ visit.table_id|default:'' }}" data-balance="{{ visit.pos_remaining_syp }}" {% if selected_visit_id == visit.pk|stringformat:'s' or form_values.visit_id == visit.pk|stringformat:'s' %}selected{% endif %}>جلسة {{ visit.display_number }} — {{ visit.table|default:'داخل المكان' }} — متبقي {{ visit.pos_remaining_syp|format_syp }}</option>{% endfor %}</select><details class="pos-account-disclosure"><summary>كيف أختار الحساب؟</summary><p class="hub-help-text" id="pos-account-help">الحساب مرتبط بالطاولة المحددة فقط. اختر فاتورة مفتوحة أو أكّد فاتورة منفصلة؛ لن نربط الطلب تلقائياً بحساب آخر. يمكن فتح حساب قديم من صفحة الجلسات.</p></details><p class="hub-help-text" id="pos-account-status" role="status" aria-live="polite"></p></div>
       <details class="staff-pos__optional-details" {% if form_values.customer_name or form_values.customer_phone or form_values.recipient_note or form_values.recipient_kind == 'staff' or form_values.recipient_kind == 'neighbor' %}open{% endif %}>
         <summary>بيانات إضافية (اختياري)</summary><div class="staff-pos__optional-grid">
       <div>
@@ -89,7 +89,8 @@
           {% endfor %}
         </div>
       {% else %}
-        <p class="menu-cart-helper">استخدم البحث فقط إذا احتجت ربط اسم/هاتف عضو في ملاحظات الطلب.</p>
+        <a class="pos-destination" href="#visit_id" data-bill-destination></a>
+      <p class="menu-cart-helper">استخدم البحث فقط إذا احتجت ربط اسم/هاتف عضو في ملاحظات الطلب.</p>
       {% endif %}
       </div>
     </details>
@@ -101,7 +102,7 @@
           <input class="hub-input" type="search" id="staff-pos-search" placeholder="ابحث باسم المنتج" data-pos-search autocomplete="off">
         </div>{% endif %}
         {% if not system_settings or system_settings.pos_show_section_chips and section_products %}
-          <nav class="menu-sections-nav staff-pos__chips" aria-label="أقسام المنتجات">
+          <nav data-category-nav class="menu-sections-nav staff-pos__chips" aria-label="أقسام المنتجات">
             {% for section, products in section_products %}
               <a class="menu-section-chip" href="#pos-section-{% if section %}{{ section.id }}{% else %}other{% endif %}">{% if section %}{{ section.name_ar }}{% else %}بدون قسم{% endif %}</a>
             {% endfor %}
@@ -109,13 +110,23 @@
         {% endif %}
       </div>
 
+      {% if recent_products %}
+      <nav class="pos-recent" aria-label="آخر اختياراتي" data-recent-products>
+        <strong>مؤخراً</strong>
+        {% for p in recent_products %}<a href="#pos-product-{{ p.id }}">{{ p.name_ar }}</a>{% endfor %}
+      </nav>
+      {% endif %}
+      <div class="hub-card" data-search-empty hidden>
+        <p role="status">لا توجد منتجات مطابقة.</p>
+        <button type="button" class="hub-button" data-reset-search>عرض كل المنتجات</button>
+      </div>
       {% if section_products %}
         {% for section, products in section_products %}
           <section class="hub-card hub-section staff-pos__section" id="pos-section-{% if section %}{{ section.id }}{% else %}other{% endif %}">
             <h3 class="hub-section-title">{% if section %}{{ section.name_ar }}{% else %}بدون قسم{% endif %}</h3>
             <div class="menu-product-grid staff-pos__grid {{ system_settings.pos_mobile_layout_class|default:'layout-grid-2' }} {{ system_settings.pos_tablet_layout_class|default:'layout-tablet-3' }} {{ system_settings.pos_desktop_layout_class|default:'layout-grid-4' }}">
               {% for p in products %}
-                <article class="hub-list-card menu-product-card staff-pos__product" data-product-card data-product-id="{{ p.id }}" data-price="{{ p.price_syp|default:'0' }}" data-search-text="{{ p.name_ar }} {{ p.name_en }} {{ p.description_ar }}">
+                <article id="pos-product-{{ p.id }}" tabindex="-1" class="hub-list-card menu-product-card staff-pos__product" data-product-card data-product-id="{{ p.id }}" data-price="{{ p.price_syp|default:'0' }}" data-search-text="{{ p.name_ar }} {{ p.name_en }} {{ p.description_ar }}">
                   {% if not system_settings or system_settings.pos_show_product_images %}<div class="hub-media menu-product-media product-media-frame staff-pos__media{% if not p.primary_media %} menu-product-media--placeholder product-media-placeholder{% endif %}">
                     {% if p.primary_media %}
                       {% if p.primary_media.is_visual_media %}
@@ -188,6 +199,7 @@
         <h3>{% hub_icon "shopping-cart" %} السلة</h3>
         <span class="hub-badge hub-badge-info"><strong data-item-count class="hub-number">0</strong> عنصر</span>
       </div>
+      <a class="pos-destination" href="#visit_id" data-bill-destination></a>
       <p class="menu-cart-helper" data-cart-helper>السلة فارغة</p>
       <ul class="menu-cart-list" data-cart-list></ul>
       <p class="menu-cart-total">المجموع: <strong data-cart-total class="hub-money">0 ل.س</strong></p>
@@ -200,6 +212,7 @@
 
     {% if not system_settings or system_settings.show_sticky_cart %}<aside class="menu-sticky-cart staff-pos__floating-cart" data-sticky-cart hidden>
       <p><strong data-item-count class="hub-number">0</strong> عناصر</p>
+      <a class="pos-destination" href="#visit_id" data-bill-destination></a>
       <p data-sticky-total class="hub-money">0 ل.س</p>
       <a href="#cart-review" class="hub-button hub-button-primary">فتح السلة</a>
     </aside>{% endif %}

@@ -128,7 +128,9 @@ def current_visit(request):
     menu_url = table_entry_url
     active_internet_session = active_browser_session(credential)
     if active_internet_session:
+        from core.internet_billing import meter_quote
         _decorate_session_network_state(active_internet_session)
+        active_internet_session.meter_quote = meter_quote(active_internet_session)
     internet_enabled = self_service_enabled(system_settings)
     internet_identity_required = bool(
         not visit.table_id and not (visit.guest_name and visit.guest_phone)

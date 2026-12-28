@@ -73,6 +73,7 @@ from core.views_legacy import (
     staff_order_delivery_ticket,
 )
 from core.views.staff_pos_v2 import staff_pos
+from core.services import guest_journey
 
 
 def _validation_message(error):
@@ -95,6 +96,7 @@ def _render_customer_menu(request, *, table=None, error=''):
     if error:
         context['error'] = error
         context['form_values'] = request.POST
+    context['journey'] = guest_journey.issue(request, 'qr' if table else 'menu')
     return render(request, 'menu/menu.html', context)
 
 
@@ -179,6 +181,7 @@ def _customer_order_from_menu(request, *, table=None):
             order = _created_order_from_response(response)
             if order is not None:
                 fulfill_internet_items_for_order(order, credential=resolve_visit_credential(request))
+                guest_journey.track_order(request, order, table)
                 if table is not None and order.visit_id:
                     messages.success(request, f'تم إرسال الطلب {order.display_number}. يمكنك متابعته من «جلستي».')
                     return redirect('menu_table', qr_token=table.qr_token)

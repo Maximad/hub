@@ -27,7 +27,10 @@
   <p><a href="{% url 'staff_reports_day' %}?date={{ date_to|date:'Y-m-d' }}">التقرير اليومي</a> | <a href="{% url 'staff_product_margin_report' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}&only_active=0&only_sold=1">تقرير المنتجات والهامش</a> | <a href="{% url 'staff_finance_home' %}">المالية</a></p>
 </div>
 
+<p class="performance-muted">يبدأ يوم العمل الساعة <bdi>{{ cutoff }}</bdi>. تُنسب الدفعات الفعالة إلى تاريخ الطلب. لحركة النقد الفعلية راجع إغلاق الصندوق.</p>
+{% if totals.cancelled_count %}<p class="performance-note">مستبعد من المبيعات: {{ totals.cancelled_count }} طلب ملغى بقيمة {{ totals.cancelled_value }} ل.س</p>{% endif %}
 <div class="performance-presets">
+  {% if can_view_week %}<a href="{% url 'staff_weekly_review' %}">مراجعة آخر سبعة أيام</a>{% endif %}
   {% for preset in presets %}<a href="?date_from={{ preset.date_from }}&date_to={{ preset.date_to }}">{{ preset.label }}</a>{% endfor %}
 </div>
 
@@ -70,7 +73,7 @@
     <td>{{ row.month }}</td>
     <td>{{ row.units_sold }}<small class="performance-muted"> · ضيافة {{ row.hub_hospitality_units }}، شخصي {{ row.owner_personal_units }}</small></td>
     <td>{{ row.gross_sales_syp }}</td>
-    <td>{% if row.revenue_change_percent == None %}—{% else %}{{ row.revenue_change_percent }}%{% endif %}</td>
+    <td>{% if row.revenue_change_percent == None %}—{% else %}{{ row.revenue_change_percent }}% <small>أول {{ row.comparison_days }} يوم</small>{% endif %}</td>
     <td>{{ row.net_sales_syp }}</td>
     <td>{{ row.estimated_cost_syp }}</td>
     <td>{{ row.estimated_margin_syp }}</td>

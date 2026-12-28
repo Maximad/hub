@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import re
 import uuid
 
 from django.contrib import messages
@@ -11,11 +12,13 @@ from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from core.finance import current_business_date
+from core.internet_billing import meter_quote
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import can_approve_partial_payment, require_staff_capability
 from core.currency_forms import CurrencyEntryFormService
 from core.models import ActivityLog, HubVisit, InternetSession, Order, Payment
+from core.services.order_balance import cashier_queue
 from core.notifications import create_notification
 from core.services.internet_access import end_usage_session
 from core.services.posting.context import PostingContext
@@ -64,13 +67,13 @@ def _visit_row(visit):
     return {'visit': visit, 'metered_review': metered_review, **financial}
 
 
-def _standalone_rows(query=''):
+def _standalone_orders(query=''):
     qs = (
         Order.objects.filter(visit__isnull=True)
         .exclude(status=Order.Status.CANCELLED)
         .select_related('table', 'table__room')
         .prefetch_related('items', 'payments', 'discounts')
-        .order_by('-created_at')
+        .order_by('-created_at', '-pk')
     )
     if query:
         qs = qs.filter(
@@ -79,15 +82,32 @@ def _standalone_rows(query=''):
             | Q(delivery_customer_name__icontains=query)
             | Q(delivery_phone__icontains=query)
         )
-    rows = []
-    for order in qs[:100]:
-        rows.append({
-            'order': order,
-            'total': order.total_syp,
-            'paid': order.paid_syp,
-            'remaining': order.remaining_syp,
+    return qs.order_by('-created_at', '-pk')
+
+
+def _lookup_number(request, query):
+    match = re.fullmatch(r'(o|v|طلب|جلسة)?[ #:-]*(\d{1,19})', query, re.IGNORECASE)
+    if not match:
+        return None
+    kind, number = (match[1] or '').lower(), int(match[2])
+    if number > 2**63 - 1:
+        return None
+    order = visit = None
+    if kind not in ('v', 'جلسة'):
+        order = (Order.objects.select_related('visit', 'table', 'table__room')
+                 .filter(pk=number).filter(Q(visit__isnull=True) | Q(visit__in=customer_visit_queryset())).first())
+    if kind not in ('o', 'طلب'):
+        visit = _visit_queryset().filter(pk=number).first()
+    if order and visit and order.visit_id != visit.pk:
+        linked = _visit_queryset().get(pk=order.visit_id) if order.visit_id else None
+        return render(request, 'staff/cashier_lookup.html', {
+            'order': order, 'visit': visit, 'visit_row': _visit_row(visit),
+            'linked': _visit_row(linked) if linked else None,
         })
-    return rows
+    target = (order.visit or order) if order else visit
+    if target:
+        return redirect('staff_cashier_order', public_code=target.public_code)
+    return None
 
 
 def _digest_for_request(request, prefix):
@@ -136,6 +156,9 @@ def _visit_detail_context(request, visit, *, recovery=None):
         .filter(status=InternetSession.Status.ACTIVE)
         .order_by('start_time', 'pk')
     )
+    quoted_at = timezone.now()
+    for session in active_sessions:
+        session.meter_quote = meter_quote(session, at=quoted_at)
     payments = [
         payment
         for order in orders
@@ -161,7 +184,7 @@ def _visit_detail_context(request, visit, *, recovery=None):
         'collection_request_key': recovery.get('key') if recovery.get('action') == 'payment' else f'visit-pay:{visit.pk}:{uuid.uuid4().hex}',
         'settlement_request_key': recovery.get('key') if recovery.get('action') == 'settle_close' else f'visit-settle:{visit.pk}:{uuid.uuid4().hex}',
         'active_internet_sessions': active_sessions,
-        'active_metered_sessions': [session for session in active_sessions if not session.entitlement_id],
+        'active_metered_sessions': [session for session in active_sessions if session.meter_quote],
         'methods': COLLECTIBLE_PAYMENT_METHODS,
         'payment_amount_default': financial['remaining'],
         'currency_component': CurrencyEntryFormService(request, operation='payment').context,
@@ -177,16 +200,9 @@ def _payment_panel_response(request, public_code, *, recovery=None):
 @require_staff_capability('cashier')
 def staff_cashier(request):
     query = request.GET.get('q', '').strip()
-    normalized = query.lstrip('#')
-    if query and normalized.isdigit():
-        order = Order.objects.select_related('visit').filter(pk=int(normalized)).first()
-        if order:
-            if order.visit_id:
-                return redirect('staff_cashier_order', public_code=order.visit.public_code)
-            return redirect('staff_cashier_order', public_code=order.public_code)
-        visit = customer_visit_queryset(HubVisit.objects.filter(pk=int(normalized))).first()
-        if visit:
-            return redirect('staff_cashier_order', public_code=visit.public_code)
+    result = _lookup_number(request, query)
+    if result is not None:
+        return result
 
     visits = _visit_queryset().filter(status=HubVisit.Status.OPEN)
     if query:
@@ -195,28 +211,26 @@ def staff_cashier(request):
             | Q(table__room__name_ar__icontains=query)
             | Q(member__name_ar__icontains=query)
         )
-    # Preserve the existing bounded recent-record scope; numeric order/visit
-    # lookup above remains available for older records.
-    candidates = [_visit_row(visit) for visit in visits.order_by('-last_activity_at')[:100]]
-    independent = _standalone_rows(query)
-    actionable_visits = [row for row in candidates if row['remaining'] > 0 or row['metered_review']]
-    actionable_orders = [row for row in independent if row['remaining'] > 0]
-    review_visits = [row for row in candidates if row['remaining'] <= 0 and not row['metered_review']]
-    review_orders = [row for row in independent if row['remaining'] <= 0]
+    actionable_visits, actionable_orders, review_visits, review_orders = cashier_queue(visits, _standalone_orders(query))
     mode = 'review' if request.GET.get('view') == 'review' else 'collect'
-    selected_visits = review_visits if mode == 'review' else actionable_visits
-    selected_orders = review_orders if mode == 'review' else actionable_orders
+    selected_visits, selected_orders = ((review_visits, review_orders) if mode == 'review'
+                                        else (actionable_visits, actionable_orders))
     visit_page = Paginator(selected_visits, 20).get_page(request.GET.get('visit_page'))
     order_page = Paginator(selected_orders, 20).get_page(request.GET.get('order_page'))
     return render(
         request,
         'staff/cashier.html',
         {
-            'visit_rows': list(visit_page.object_list),
-            'standalone_rows': list(order_page.object_list),
+            'visit_rows': [_visit_row(visit) for visit in visit_page],
+            'standalone_rows': [
+                {'order': order, 'total': order.total_syp, 'paid': order.paid_syp, 'remaining': order.remaining_syp}
+                for order in order_page
+            ],
             'visit_page': visit_page, 'order_page': order_page,
-            'collect_count': len(actionable_visits) + len(actionable_orders),
-            'review_count': len(review_visits) + len(review_orders),
+            'collect_count': (visit_page.paginator.count + order_page.paginator.count if mode == 'collect'
+                              else actionable_visits.count() + actionable_orders.count()),
+            'review_count': (visit_page.paginator.count + order_page.paginator.count if mode == 'review'
+                             else review_visits.count() + review_orders.count()),
             'view_mode': mode,
             'query': query,
             'page_setting': get_page_setting('staff_cashier', 'الكاشير', 'Cashier'),

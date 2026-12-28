@@ -1,0 +1,13 @@
+{% load hub_numbers %}
+{% if quote %}
+<div class="hub-card meter-quote">
+  <strong>إنترنت حسب الوقت · {{ quote.rate|format_syp }} / ساعة</strong>
+  {% if quote.pending %}
+    <p>بانتظار تفعيل الشبكة. لم يبدأ احتساب الوقت.</p>
+  {% else %}
+    <p>عند {{ quote.at|date:"H:i" }} · مضى {{ quote.raw_duration_minutes }} د · يُحتسب {{ quote.billable_minutes }} د</p>
+    <p>تكلفة مؤقتة <strong>{{ quote.calculated_total_syp|format_syp }}</strong> · المبلغ النهائي عند الإيقاف.</p>
+    <small>حدّث الصفحة لرؤية آخر تقدير.</small>
+  {% endif %}
+</div>
+{% endif %}

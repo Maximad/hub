@@ -59,6 +59,7 @@
     {% endif %}
 
   <form method="post" class="hub-form" id="menu-order-form" data-show-modifier-summary="{% if not system_settings or system_settings.show_modifier_summary %}true{% else %}false{% endif %}">
+    {% if journey %}{% include 'includes/guest_journey.html' %}{% endif %}
     {% csrf_token %}
 
     {# Keep search and category chips in one sticky grid cell beside the desktop cart. #}
@@ -78,6 +79,11 @@
       {% endif %}
     </div>
 
+    <div data-search-empty class="menu-search-empty" hidden>
+      <p role="status">ما لقينا نتيجة لهالبحث</p>
+      <p>جرّب كلمة تانية أو تصفّح كل الأصناف.</p>
+      <button type="button" class="hub-button" data-reset-search>عرض كل المنيو</button>
+    </div>
     {% if section_products %}
       <div class="menu-sections-wrap">
       {% for section, products in section_products %}
@@ -86,7 +92,7 @@
           <div class="menu-product-grid menu-list {{ system_settings.menu_mobile_layout_class|default:'layout-grid-1' }} {{ system_settings.menu_tablet_layout_class|default:'layout-tablet-2' }} {{ system_settings.menu_desktop_layout_class|default:'layout-grid-3' }}">
           {% if system_settings.safe_public_menu_layout == 'compact_list' %}
           {% for p in products %}
-            <article class="hub-list-card menu-product-card menu-list-item {{ system_settings.product_card_style_class|default:'card-image-first' }}" data-product-card data-product-id="{{ p.id }}" data-price="{{ p.price_syp|default:'0' }}" tabindex="0" role="button" aria-haspopup="dialog" aria-controls="menu-item-modal" aria-label="عرض تفاصيل {{ p.name_ar }}">
+            <article class="hub-list-card menu-product-card menu-list-item {{ system_settings.product_card_style_class|default:'card-image-first' }}" data-product-card data-product-id="{{ p.id }}" data-search-text="{{ p.name_ar }} {{ section.name_ar }} {{ p.description_ar|default:'' }}" data-price="{{ p.price_syp|default:'0' }}" tabindex="0" role="button" aria-haspopup="dialog" aria-controls="menu-item-modal" aria-label="عرض تفاصيل {{ p.name_ar }}">
               <div class="menu-list-row" data-menu-item-open>
                 {% if not system_settings or system_settings.show_product_images %}<div class="hub-media menu-product-media menu-list-thumb product-media-frame{% if not p.primary_media %} menu-product-media--placeholder product-media-placeholder{% endif %}">{% if p.primary_media %}{% if p.primary_media.is_visual_media %}{% product_card_image p.primary_media 320 as card_img_url %}{% product_card_srcset p.primary_media as card_img_srcset %}<img src="{{ card_img_url }}" srcset="{{ card_img_srcset }}" sizes="(max-width: 640px) 45vw, 240px" alt="{{ p.primary_media.display_alt_text }}" loading="lazy" decoding="async" width="320" height="400">{% elif p.primary_media.media_type == 'video' %}<video src="{{ p.primary_media.resolved_url }}" aria-label="{{ p.primary_media.display_alt_text }}" muted playsinline preload="metadata"></video>{% else %}<span>{{ p.name_ar }}</span>{% endif %}{% else %}<span>{{ p.name_ar|slice:":1" }}</span>{% endif %}</div>{% endif %}
                 <div class="menu-product-main menu-list-content">
@@ -100,7 +106,7 @@
           {% endfor %}
           {% else %}
           {% for p in products %}
-            <article class="hub-list-card menu-product-card menu-list-item {{ system_settings.product_card_style_class|default:'card-image-first' }}" data-product-card data-product-id="{{ p.id }}" data-price="{{ p.price_syp|default:'0' }}" tabindex="0" role="button" aria-haspopup="dialog" aria-controls="menu-item-modal" aria-label="عرض تفاصيل {{ p.name_ar }}">
+            <article class="hub-list-card menu-product-card menu-list-item {{ system_settings.product_card_style_class|default:'card-image-first' }}" data-product-card data-product-id="{{ p.id }}" data-search-text="{{ p.name_ar }} {{ section.name_ar }} {{ p.description_ar|default:'' }}" data-price="{{ p.price_syp|default:'0' }}" tabindex="0" role="button" aria-haspopup="dialog" aria-controls="menu-item-modal" aria-label="عرض تفاصيل {{ p.name_ar }}">
               {% if not system_settings or system_settings.show_product_images %}<div class="hub-media menu-product-media menu-list-thumb product-media-frame{% if not p.primary_media %} menu-product-media--placeholder product-media-placeholder{% endif %}">
                 {% if p.primary_media %}
                   {% if p.primary_media.is_visual_media %}
@@ -177,13 +183,14 @@
       </div>{% endif %}
 
       <h4>بيانات الطلب</h4><div class="public-menu-checkout-fields">
-      {% if not system_settings or system_settings.show_customer_name_field %}<label for="customer-name">الاسم</label><input class="hub-input" id="customer-name" type="text" name="customer_name" value="{{ form_values.customer_name|default:'' }}">{% endif %}
-      {% if not system_settings or system_settings.show_customer_phone_field %}<label for="customer-phone">الهاتف</label><input class="hub-input" id="customer-phone" type="tel" name="customer_phone" value="{{ form_values.customer_phone|default:'' }}">{% endif %}
-      {% if not system_settings or system_settings.show_general_note_field %}<label for="general-note">ملاحظة عامة</label><textarea class="hub-input" id="general-note" name="general_note" rows="3">{{ form_values.general_note|default:'' }}</textarea>{% endif %}
+      {% if not system_settings or system_settings.show_customer_name_field %}<label for="customer-name">الاسم <small>اختياري</small></label><input class="hub-input" id="customer-name" type="text" name="customer_name" value="{{ form_values.customer_name|default:'' }}">{% endif %}
+      {% if not system_settings or system_settings.show_customer_phone_field or settings.require_delivery_phone or settings.require_phone_for_delivery %}<label for="customer-phone">الهاتف <small data-phone-hint>اختياري</small></label><input class="hub-input" id="customer-phone" type="tel" name="customer_phone" value="{{ form_values.customer_phone|default:'' }}">{% endif %}
+      {% if not system_settings or system_settings.show_general_note_field %}<details class="checkout-note"{% if form_values.general_note %} open{% endif %}><summary>إضافة ملاحظة</summary><label class="hub-visually-hidden" for="general-note">ملاحظة عامة</label><textarea class="hub-input" id="general-note" name="general_note" rows="3">{{ form_values.general_note|default:'' }}</textarea></details>{% endif %}
       </div>
 
       <div class="hub-sticky-actions menu-submit-wrap">
         <button class="hub-button hub-button-primary public-menu-submit" type="submit" data-submit-btn>إرسال الطلب</button>
+        <button type="button" class="return-to-menu" data-cart-sheet-close>العودة إلى المنيو</button>
       </div>
       </div>
       </div>
@@ -205,7 +212,7 @@
     </div>
   </form>
 </div>
-<script>window.HUB_DELIVERY_SETTINGS = {enabled: {% if settings.effective_delivery_enabled %}true{% else %}false{% endif %}, feeMode: '{{ settings.delivery_fee_mode|default:'none' }}', fixedFee: {{ settings.fixed_delivery_fee_syp|default:0 }}, minimum: {{ settings.minimum_delivery_order_syp|default:0 }}, requireAddress: {% if settings.require_address_for_delivery %}true{% else %}false{% endif %}};</script>
+<script>window.HUB_DELIVERY_SETTINGS = {enabled: {% if settings.effective_delivery_enabled %}true{% else %}false{% endif %}, feeMode: '{{ settings.delivery_fee_mode|default:'none' }}', fixedFee: {{ settings.fixed_delivery_fee_syp|default:0 }}, minimum: {{ settings.minimum_delivery_order_syp|default:0 }}, requirePhone: {% if settings.require_delivery_phone or settings.require_phone_for_delivery %}true{% else %}false{% endif %}, requireAddress: {% if settings.require_address_for_delivery %}true{% else %}false{% endif %}};</script>
 <script src="{% static 'js/hub_cart_common.js' %}" defer></script>
 <script src="{% static 'js/menu_cart.js' %}" defer></script>
 {% endblock %}

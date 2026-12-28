@@ -5,8 +5,8 @@
 <div class="hub-toolbar"><a class="hub-button" href="{% url 'staff_orders' %}">لوحة الطلبات</a><a class="hub-button" href="{% url 'staff_pos' %}">نقطة البيع / POS</a><a class="hub-button" href="{% url 'staff_visits' %}">الجلسات والطاولات</a></div>
 
 <form method="get" class="hub-card hub-toolbar hub-form-section">
-  <label>بحث برقم الطلب أو الجلسة أو اسم الطاولة</label>
-  <input class="hub-input hub-order-number" type="text" name="q" value="{{ query }}">
+  <label for="cashier-search">بحث برقم الطلب أو الجلسة أو اسم الطاولة</label>
+  <input class="hub-input hub-order-number" type="text" name="q" id="cashier-search" placeholder="طلب 15 أو جلسة 15" value="{{ query }}">
   <button class="hub-button hub-button-primary" type="submit">بحث</button>
 </form>
 
@@ -14,7 +14,7 @@
   <a class="hub-button {% if view_mode == 'collect' %}hub-button-primary{% endif %}" href="?view=collect&q={{ query|urlencode }}" {% if view_mode == 'collect' %}aria-current="page"{% endif %}>بحاجة لمتابعة أو تحصيل ({{ collect_count }})</a>
   <a class="hub-button {% if view_mode == 'review' %}hub-button-primary{% endif %}" href="?view=review&q={{ query|urlencode }}" {% if view_mode == 'review' %}aria-current="page"{% endif %}>محصّلة أو بلا رصيد ({{ review_count }})</a>
 </nav>
-<p class="hub-help-text">يعرض هذا الدليل أحدث 100 حساب مفتوح و100 طلب منفصل ضمن البحث. للسجلات الأقدم، ابحث برقم الطلب أو الجلسة. لا يغيّر هذا العرض أي رصيد.</p>
+<p class="hub-help-text">يشمل العدّاد كل الحسابات المطابقة مهما كان تاريخها. اكتب «طلب 15» أو «جلسة 15» للبحث المباشر. لا يغيّر هذا العرض أي رصيد.</p>
 <section class="hub-section">
   <div class="hub-page-header"><div><p class="staff-workspace__eyebrow">تُجمع الطلبات المرتبطة بحساب مفتوح في فاتورة واحدة.</p><h3>{% if view_mode == 'review' %}حسابات للعرض والمراجعة{% else %}الحسابات بحاجة لمتابعة{% endif %}</h3></div></div>
   <div class="hub-grid hub-grid-2 cashier-layout-{{ system_settings.cashier_layout|default:'single_column' }}">
@@ -24,7 +24,7 @@
         <div class="hub-toolbar" style="justify-content:space-between;align-items:flex-start">
           <div>
             <strong>{% if visit.table %}{{ visit.table }}{% else %}داخل المكان · جلسة {{ visit.display_number }}{% endif %}</strong>
-            <div class="hub-location-detail">{{ visit.display_number }}{% if visit.member %} — {{ visit.member }}{% endif %}</div>
+            <div class="hub-location-detail">{{ visit.display_number }} · {{ visit.opened_at|date:"Y-m-d H:i" }}{% if visit.member %} — {{ visit.member }}{% endif %}</div>
           </div>
           <span class="hub-badge {% if row.remaining == 0 %}hub-badge-success{% else %}hub-badge-info{% endif %}">{{ row.payment_label }}</span>
         </div>
@@ -47,7 +47,7 @@
   <div class="hub-grid hub-grid-2">
     {% for row in standalone_rows %}{% with order=row.order %}
       <article class="hub-card">
-        <div><strong class="hub-order-number">{{ order.display_number }}</strong></div>
+        <div><strong class="hub-order-number">{{ order.display_number }}</strong> · {{ order.created_at|date:"Y-m-d H:i" }}</div>
         <div><span class="hub-badge hub-badge-info">{{ order.get_fulfillment_label }}</span>{% if order.location_detail %}<div class="hub-location-detail">{{ order.location_detail }}</div>{% endif %}</div>
         <div>المجموع <span class="hub-money">{{ row.total|format_syp }}</span> | المدفوع <span class="hub-money">{{ row.paid|format_syp }}</span> | المتبقي <span class="hub-money">{{ row.remaining|format_syp }}</span></div>
         <a class="hub-button hub-button-primary" href="{% url 'staff_cashier_order' order.public_code %}" data-staff-context-url="{% url 'staff_cashier_order' order.public_code %}?panel=payment" data-context-title="قبض الطلب المستقل" aria-haspopup="dialog">{% if view_mode == 'review' %}عرض الطلب{% else %}قبض الطلب{% endif %}</a>

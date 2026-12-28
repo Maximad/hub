@@ -2,6 +2,7 @@
   <h3>موافقة الإنترنت السريع{% if fast_approval_reference %} · طلب #{{ fast_approval_reference }}{% endif %}</h3>
   {% if fast_approval_state == 'pending' %}
     <p role="status">بانتظار موافقة الموظف على هذا الجهاز. لم يبدأ الإنترنت السريع أو احتساب تكلفته بعد.</p>
+    <p>أرِ الموظف رقم الطلب على هذا الجهاز. بعد الموافقة، حدّث الحالة واختر الخدمة لبدء الاتصال.</p>
     <form method="get" action="{% if approval_return_to_visit %}{% url 'current_visit' %}{% else %}{% url 'wifi_entry' %}{% endif %}">
       {% if approval_return_to_visit %}<input type="hidden" name="focus" value="internet">{% else %}<input type="hidden" name="mode" value="internet">{% endif %}
       <button class="hub-button" type="submit">تحديث حالة الطلب</button>

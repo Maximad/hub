@@ -99,12 +99,15 @@ class AuditAccessTests(TestCase):
             Purchase.objects.create(business_date='2026-11-09', supplier_name='supplier', receipt_media=asset)
             url = '/media/' + asset.file.name
             self.assertEqual(self.client.get(url).status_code, 404)
-            self.assertEqual(self.client.get('/media/' + public.file.name).status_code, 200)
+            public_response = self.client.get('/media/' + public.file.name)
+            self.assertEqual(public_response.status_code, 200)
+            self.assertEqual(b''.join(public_response.streaming_content), b'public')
             self.assertEqual(self.client.get('/media/./' + asset.file.name).status_code, 404)
             self.client.force_login(self.actor)
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response['Cache-Control'], 'private, no-store')
+            self.assertIn(b'%PDF', b''.join(response.streaming_content))
             self.client.logout()
             image = MediaAsset.objects.create(title_ar='Receipt image', file='products/receipt.jpg')
             thumbnail = Path(directory) / 'products/receipt-card-320w.webp'

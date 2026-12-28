@@ -5,12 +5,12 @@ source for both the customer menu and Staff POS. Specialized workflows such as
 Internet remain outside the ordinary product-card catalog.
 """
 
-from django.db.models import Q, Prefetch
+from django.db.models import Max, Q, Prefetch
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from accounts.permissions import require_staff_capability
-from core.models import ActivityLog, HubVisit, Member, Order, Product, TableArea
+from core.models import ActivityLog, HubVisit, Member, Order, OrderItem, Product, TableArea
 from core.settings_helpers import get_page_setting, get_system_settings
 from core.services.visits import customer_visit_queryset
 from core.views_legacy import (
@@ -110,7 +110,15 @@ def staff_pos(request):
     for row in open_visits:
         row.pos_remaining_syp = visit_financials(row, orders=row.pos_orders)['remaining']
 
+    # Link to the canonical card. No duplicate fields or bypass of modifier rules.
+    available = {product.pk: product for product in products}
+    recent_ids = (OrderItem.objects.filter(order__entered_by=request.user, product_id__in=available)
+                  .exclude(order__status=Order.Status.CANCELLED)
+                  .exclude(prep_status=OrderItem.PrepStatus.CANCELLED)
+                  .values('product_id').annotate(last_used=Max('order__created_at'))
+                  .order_by('-last_used', 'product_id').values_list('product_id', flat=True)[:5])
     context = {
+        'recent_products': [available[pk] for pk in recent_ids],
         'section_products': section_products,
         'tables': tables,
         'member_query': member_query,

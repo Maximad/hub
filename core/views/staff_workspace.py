@@ -13,8 +13,9 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.permissions import get_staff_capabilities, is_cashier, is_owner_or_admin, require_staff_capability
-from core.models import HubVisit, InternetSession, Member, Order, Payment, TableArea
+from accounts.permissions import get_staff_capabilities, is_cashier, is_kitchen, is_owner_or_admin, require_staff_capability
+from core.models import HubVisit, InternetSession, Member, Order, OrderItem, Payment, TableArea
+from core.services.order_balance import order_balance
 from operations.services import current_business_date
 from core.services.visits import customer_visit_queryset
 from core.services.staff_attention import get_staff_attention
@@ -217,18 +218,12 @@ def staff_home(request):
     ]
 
     # Older standalone served orders remain payable even without a visit.
-    # Bound the historical scan so Operations stays responsive on large DBs;
-    # full order/cashier records remain authoritative and accessible.
-    old_standalone_candidates = list(
-        _workspace_order_queryset()
+    # Apply the balance predicate before the preview limit, including old bills.
+    historical_orders = (_workspace_order_queryset()
         .filter(visit__isnull=True, status=Order.Status.SERVED, created_at__lt=day_start)
-        .order_by('-created_at', '-pk')[:501]
-    )
-    historical_collection_scan_limited = len(old_standalone_candidates) > 500
-    historical_to_collect = [
-        order for order in old_standalone_candidates[:500]
-        if order.remaining_syp > 0
-    ]
+        .alias(due=order_balance()).filter(due__gt=0).order_by('created_at', 'pk'))
+    historical_count = historical_orders.count()
+    historical_to_collect = list(historical_orders[:10])
     # An unclosed previous business day requires management reconciliation.
     # Never finalize it on GET or silently start a new day.
     previous_open_day = BusinessDay.objects.filter(
@@ -239,6 +234,14 @@ def staff_home(request):
     capabilities = get_staff_capabilities(request.user)
     primary_actions, more_actions = _daily_workspace_actions(request.user, capabilities)
     attention = get_staff_attention(request.user, capabilities)
+
+    prep_next = []
+    if is_kitchen(request.user) and capabilities.get('kitchen_board'):
+        from core.views.kitchen import ACTIVE_PREP_STATUSES
+        prep_next = list(OrderItem.objects.filter(prep_status__in=ACTIVE_PREP_STATUSES)
+            .exclude(order__status=Order.Status.CANCELLED)
+            .select_related('order', 'order__table')
+            .order_by('order__created_at', 'pk')[:3])
 
     guest_policy = get_guest_wifi_policy()
     guest_pin_enabled = bool(guest_policy.enabled and guest_policy.require_venue_code)
@@ -256,17 +259,19 @@ def staff_home(request):
             "active_orders": active_orders,
             "standalone_to_collect": standalone_to_collect[:10],
             "historical_to_collect": historical_to_collect[:10],
-            "historical_collection_scan_limited": historical_collection_scan_limited,
+            "historical_collection_scan_limited": False,
             "previous_open_business_day": previous_open_day,
             "staff_attention": attention,
+            "prep_next": prep_next,
+            "manager_view": is_owner_or_admin(request.user),
             "workspace_stats": {
                 "open_visits": len(live_visit_rows),
                 "stale_visits": len(stale_visit_rows),
                 "active_orders": active_orders_count,
                 "more_active_orders": active_orders_count > len(active_orders),
                 "standalone_to_collect": len(standalone_to_collect),
-                "historical_to_collect": len(historical_to_collect),
-                "more_historical_to_collect": len(historical_to_collect) > 10 or historical_collection_scan_limited,
+                "historical_to_collect": historical_count,
+                "more_historical_to_collect": historical_count > 10,
                 "carryover_orders": carryover_order_count,
                 "today_active_orders": today_active_count,
                 "today_ready_orders": today_ready_count,

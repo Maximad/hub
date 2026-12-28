@@ -267,6 +267,7 @@ class SystemSettingCustomFontTests(TestCase):
                     response = self.client.get(f'/media/system/fonts/{filename}')
                     self.assertEqual(response.status_code, 200)
                     self.assertEqual(response['Content-Type'], content_type)
+                    self.assertEqual(b"".join(response.streaming_content), b"font")
 
     def test_admin_branding_preview_includes_active_font_sample(self):
         setting = self._settings()

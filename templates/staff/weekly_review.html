@@ -1,0 +1,84 @@
+{% extends "base.html" %}{% load hub_numbers static %}
+{% block title %}مراجعة الأسبوع{% endblock %}
+{% block body_class %}staff-weekly-review{% endblock %}
+{% block content %}
+<header class="hub-section">
+  <a href="{% url 'staff_reports_home' %}">الأداء المالي</a>
+  <h1>مراجعة الأسبوع</h1>
+  <p><bdi dir="ltr">{{ first|date:"Y-m-d" }} – {{ last|date:"Y-m-d" }}</bdi> · سبعة أيام عمل تشمل اليوم حتى الآن.</p>
+</header>
+<section class="hub-section hub-card">
+  <h2>القبض الآن · كل الأعمار</h2>
+  <div class="week-balances">
+    <article><span>جلسات عليها رصيد · {{ settlement.visits.count }}</span>
+      <strong>{{ settlement.visits.total|default:0|format_syp }}</strong>
+      {% if settlement.visits.oldest %}<small>أقدم جلسة منذ {{ settlement.visits.oldest|timesince }}</small>{% endif %}</article>
+    <article><span>فواتير منفصلة · {{ settlement.orders.count }}</span>
+      <strong>{{ settlement.orders.total|default:0|format_syp }}</strong>
+      {% if settlement.orders.oldest %}<small>الأقدم منذ {{ settlement.orders.oldest|timesince }}</small>{% endif %}</article>
+  </div>
+  <p>زيارات فيها عدّاد نشط · {{ settlement.meters }}. رسوم الاستخدام الجاري غير محسوبة في الرصيد.</p>
+  <a href="{% url 'staff_cashier' %}">مراجعة الحسابات</a>
+  <h3>فروق نقدية مسجلة عند الإغلاق خلال الأسبوع</h3>
+  {% for close in variances %}<p>{{ close.business_date|date:"Y-m-d" }} · {{ close.cash_difference_syp|format_syp }}</p>
+  {% empty %}<p>لا فروق مسجلة في الإغلاقات المتاحة.</p>{% endfor %}
+</section>
+<section class="hub-section hub-card">
+  <h2>من الزيارة إلى الطلب</h2>
+  {% if not enabled %}<p>قياس التصفح الاختياري متوقف.</p>{% endif %}
+  {% for row in journeys %}
+    {% if row.channel == 'calendar' or row.channel == 'empty' %}
+      <p>{% if row.channel == 'empty' %}بدون فعاليات{% else %}مع فعاليات{% endif %} · فتح الموقع أو التواصل {{ row.intent }} من {{ row.starts }} ({% widthratio row.intent row.starts 100 %}٪). هذا مؤشر اهتمام فقط.</p>
+    {% else %}
+      <p>{% if row.channel == 'qr' %}طاولة QR{% else %}منيو عام{% endif %}{% if row.takeaway %} · تيك أواي{% endif %} · سلال {{ row.starts }} · أُرسلت {{ row.submitted }} · مقبولة الآن {{ row.accepted }} ({% widthratio row.accepted row.starts 100 %}٪)</p>
+    {% endif %}
+  {% empty %}<p>لا تتوفر قياسات لهذه الفترة.</p>{% endfor %}
+</section>
+<section class="hub-section hub-card">
+  <h2>سرعة الخدمة بالدقائق</h2>
+  <p>حسب المحطة وفترات من أربع ساعات. نعرض المراحل التي سُجّل طرفاها فقط.</p>
+  <div class="hub-table-wrap"><table class="hub-table">
+    <thead><tr><th>المحطة</th><th>من</th><th>المرحلة</th><th>العينة</th><th>الوسيط</th><th>المئين 90</th></tr></thead>
+    <tbody>{% for row in service %}<tr><td>{{ row.station }}</td><td>{{ row.hour }}</td>
+      <td>{% if row.phase == 'ready' %}استلام ← جاهز{% else %}جاهز ← تسليم{% endif %}</td>
+      <td>{{ row.n }}</td><td>{{ row.median }}</td><td>{{ row.p90 }}</td></tr>
+      {% empty %}<tr><td colspan="6">لا توجد مراحل مكتملة وموثقة.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<section class="hub-section hub-card">
+  <h2>أعلى عشرة أصناف مبيعاً بالقيمة</h2>
+  <p>قبل خصومات الفاتورة وبدون التوصيل أو المبيعات التاريخية المستوردة. نسبة المبيعات بكلفة تقديرية محفوظة وقت البيع
+    {% if coverage != None %}{{ coverage }}٪{% else %}غير متاحة{% endif %}. راجع الوصفات قبل تعديل الأسعار.</p>
+  <div class="hub-table-wrap"><table class="hub-table">
+    <thead><tr><th>الصنف</th><th>وحدات</th><th>المبيعات</th><th>الكلفة المحفوظة</th><th>التحضير الوسيط</th><th>الآن</th></tr></thead>
+    <tbody>{% for row in products %}<tr><td>{{ row.name }}</td><td>{{ row.units }}</td><td>{{ row.sales|format_syp }}</td>
+      <td>{% if row.missing %}ينقص {{ row.missing }} وحدة{% else %}{{ row.cost|format_syp }}{% endif %}</td>
+      <td>{% if row.time %}{{ row.time.median }} د{% else %}—{% endif %}</td><td>{{ row.available|yesno:"متاح,غير متاح" }}</td></tr>
+      {% empty %}<tr><td colspan="6">لا توجد مبيعات.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p>مواد دون جرد موثّق {{ unverified }} · تحت الحد بعد الجرد {{ low }} · هدر مسعّر {{ waste.total|default:0|format_syp }} · حركات هدر دون كلفة {{ waste.missing }}</p>
+</section>
+<section class="hub-section hub-card">
+  <h2>الفعاليات والعضويات والإنترنت</h2>
+  <p>طلبات حضور أُرسلت {{ requests }} · اعتُمد منها {{ approved }} · أشخاص سُجّل دخولهم خلال الفترة {{ admissions }}. الحضور يشمل مصادر حجز أخرى.</p>
+  {% for event in events %}<p><a href="{% url 'staff_event_finance' event.pk %}">مقبوضات وتكاليف {{ event.title_ar }}</a></p>{% endfor %}
+  <p>تجديد متصل بخطة مماثلة ودفعة سارية {{ renewed }} من {{ expiries }} اشتراكاً مفعّلاً حلّ موعد انتهائه.</p>
+  <p>جلسات عدّاد منتهية · {{ minutes }} دقيقة استخدام · رسوم {{ charges|format_syp }}. الرسوم قد تكون ضمن الفواتير ولا تُجمع معها مرة ثانية.</p>
+</section>
+<details class="hub-card hub-section">
+  <summary>اختبار عرض عضوية أو إنترنت لكل ساعة إشغال</summary>
+  <p>تقدير محلي بالليرة السورية للمجموعة والفترة نفسها. لا تُحفظ القيم. أدخل صفراً صريحاً للبنود التي تحقّقت من غيابها.</p>
+  <div class="hub-form" data-pilot data-base="0">
+    <label>المقبوضات بعد الاسترداد <input class="hub-input" type="number" data-amount="1" required></label>
+    <label>هامش المبيعات الإضافية <input class="hub-input" type="number" data-amount="1" required></label>
+    <label>كلفة المزايا والاستخدام الفعلية <input class="hub-input" type="number" min="0" data-amount="-1" required></label>
+    <label>كلفة وقت الفريق والدعم <input class="hub-input" type="number" min="0" data-amount="-1" required></label>
+    <label>الهامش المفقود من الاستخدام المعتاد <input class="hub-input" type="number" data-amount="-1" required></label>
+    <label>ساعات إشغال المقاعد <input class="hub-input" type="number" min="0.01" step="any" data-units required></label>
+    <output aria-live="polite">أكمل البيانات لحساب المساهمة التقديرية.</output>
+  </div>
+  <script defer src="{% static 'js/pilot_estimate.js' %}"></script>
+</details>
+{% endblock %}

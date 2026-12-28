@@ -220,8 +220,8 @@ class PosConsumptionTests(TestCase):
 
     def test_fully_complimentary_visit_closes_without_cash_and_is_reported_separately(self):
         """Two category combinations must not be falsely labelled 'paid'."""
-        from core.views_legacy import DAMASCUS_TZ, _build_day_report, _order_financials
-        from django.utils import timezone
+        from core.views_legacy import _build_day_report, _order_financials
+        from operations.services import current_business_date
 
         # The two coffee servings are personal; the sandwich is Hub hospitality.
         self.assertEqual(self.post(category='owner_personal', qty=2).status_code, 302)
@@ -257,7 +257,7 @@ class PosConsumptionTests(TestCase):
 
         # The existing daily calculation remains a source of truth; it must
         # not count personal use as Hub hospitality or cash revenue.
-        day = timezone.now().astimezone(DAMASCUS_TZ).date()
+        day = current_business_date(self.order.created_at)
         _rows, sums = _build_day_report(day)
         self.assertEqual(sums['owner_personal_units'], 2)
         self.assertEqual(sums['hub_hospitality_units'], 1)

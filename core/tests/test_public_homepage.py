@@ -167,8 +167,15 @@ class PublicHomepageTests(TestCase):
         for private in ['INTERNAL ROOM', '7421', 'private marker']:
             self.assertNotContains(response, private)
         self.assertEqual({f.name for f in fields(PublicEvent)}, {
-            'title', 'description', 'url', 'starts_at', 'ends_at', 'image_url', 'image_alt', 'is_ongoing', 'is_past', 'performances',
+            'title', 'description', 'url', 'starts_at', 'ends_at', 'image_url', 'image_alt', 'is_ongoing', 'is_past', 'performances', 'accepts_requests',
         })
+
+    def test_feature_announces_request_review_without_promising_a_seat(self):
+        event = self.event(capacity=7, accepts_attendance_requests=True)
+        self.assertTrue(public_homepage_context(now=NOW)['hero'].accepts_requests)
+        event.accepts_attendance_requests = False
+        event.save(update_fields=['accepts_attendance_requests'])
+        self.assertFalse(public_homepage_context(now=NOW)['hero'].accepts_requests)
 
     def test_only_active_public_artwork_and_safe_url(self):
         event = self.event()
