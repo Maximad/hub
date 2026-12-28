@@ -161,8 +161,11 @@ jobs:
 
       - name: Audit runtime dependencies
         run: |
+          # Only the release image without ImageMath qualifies for this exact
+          # advisory exception. Retire both checks at Pillow 13.1.0.
+          docker run --rm --network none hub-tested:${{ github.sha }} python scripts/check-photo-support.py
           python -m pip install pip-audit
-          pip-audit -r requirements.lock --disable-pip --no-deps
+          pip-audit -r requirements.lock --disable-pip --no-deps --ignore-vuln CVE-2026-137940
 
 
       - name: Verify consumption mobile layout
