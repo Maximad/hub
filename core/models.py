@@ -2299,6 +2299,12 @@ class InternetSession(TimeStampedModel, PublicCodeModel):
     bandwidth_profile = models.CharField(max_length=120, blank=True)
     network_status = models.CharField(max_length=120, blank=True)
     lifecycle_end_reason = models.CharField(max_length=200, blank=True)
+    # Non-null only for billing sessions confirmed by staff at the manual desk.
+    manual_start_key = models.UUIDField(null=True, unique=True, editable=False)
+    manual_reviewed_at = models.DateTimeField(null=True, editable=False)
+    manual_service_product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, null=True, editable=False, related_name='+',
+    )
 
     class Meta:
         constraints = [
@@ -2686,6 +2692,9 @@ class SystemSetting(TimeStampedModel):
     print_default_template = models.CharField(max_length=20, choices=PrintDefaultTemplate.choices, default=PrintDefaultTemplate.A4, verbose_name='قالب الطباعة الافتراضي')
 
     internet_metered_enabled = models.BooleanField(default=True, verbose_name='تفعيل المحاسبة حسب الوقت')
+    manual_internet_enabled = models.BooleanField(
+        default=False, db_default=False, verbose_name='إدارة الإنترنت يدوياً من هَبّ',
+    )
     allow_unpaid_sessions = models.BooleanField(default=True, verbose_name='السماح بجلسات غير مدفوعة')
     default_workspace_product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, related_name='workspace_setting_profiles', verbose_name='منتج مساحة العمل الافتراضي')
     default_internet_billing_mode = models.CharField(max_length=20, choices=InternetBillingMode.choices, default=InternetBillingMode.OPEN_METERED, verbose_name='وضع فوترة الإنترنت الافتراضي')

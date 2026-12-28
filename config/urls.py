@@ -7,6 +7,7 @@ from core.media_views import serve_media
 from core.services.guest_journey import observe
 from core.views.staff_reports import weekly_review, staff_reports_home, staff_reports_day, staff_reports_day_csv, staff_product_margin_report, staff_product_margin_csv, staff_close_day, staff_close_day_print
 from core.views.staff_internet import staff_internet, staff_internet_sale, staff_internet_start, staff_internet_session, staff_internet_end, staff_internet_cancel, staff_wifi, staff_fast_internet_approval, staff_internet_session_retry
+from core.views import manual_internet
 from core.views.internet_settings import internet_settings, internet_partner_save, internet_profile_save
 from core.views.staff_members import (staff_members, staff_member_new, staff_member_detail,
                                       staff_member_subscribe, staff_member_retry_activation)
@@ -254,6 +255,10 @@ urlpatterns = [
     path('staff/members/<str:member_id>/devices/revoke/', member_device_views.revoke_device, name='staff_member_devices_revoke'),
     path('staff/members/<str:member_id>/devices/<uuid:device_id>/revoke/', member_device_views.revoke_device, name='staff_member_device_revoke'),
     path('staff/internet/', staff_internet, name='staff_internet'),
+    path('staff/internet/manual/settings/', manual_internet.settings_page, name='manual_internet_settings'),
+    path('staff/internet/manual/packages/new/', manual_internet.package_page, name='manual_package_add'),
+    path('staff/internet/manual/packages/<int:package_id>/', manual_internet.package_page, name='manual_package_edit'),
+    path('staff/internet/manual/<int:session_id>/review/', manual_internet.acknowledge, name='manual_internet_review'),
     path('staff/internet/approval/<int:credential_id>/', staff_fast_internet_approval, name='staff_fast_internet_approval'),
     path('staff/internet/settings/', internet_settings, name='staff_internet_settings'),
     path('staff/internet/settings/partners/new/', internet_partner_save, name='staff_internet_partner_new'),

@@ -26,6 +26,7 @@ from core.services.hotspot_connect import (
     one_tap_session_connect_configured,
 )
 from core.services.internet_access import end_usage_session
+from core.services.manual_internet import desk_enabled, finish_manual_session, session_row
 from core.services.internet_internal_access import INTERNAL_ORIGINS
 from core.services.network_operations import enqueue_network_operation, process_network_operation
 from core.services.qr_codes import qr_svg_response
@@ -109,6 +110,7 @@ def _internet_context(visit=None, member=None, credential=None, staff_user=None)
 
 def current_visit(request):
     """Canonical customer Session screen: bill, orders and this device's Internet."""
+    manual = desk_enabled()
     system_settings = get_system_settings()
     if not system_settings.customer_visits_enabled:
         return redirect('menu_public')
@@ -154,7 +156,17 @@ def current_visit(request):
         'internet_identity_required': internet_identity_required,
         'focus_internet': internet_enabled and request.GET.get('focus') == 'internet',
     }
-    if internet_enabled:
+    if manual:
+        from django.utils import timezone
+        from core.services.fast_internet_approval import approval_context
+        context.update(approval_context(credential))
+        context['manual_desk'] = True
+        context['manual_requests'] = internet_enabled
+        context['internet_self_service_enabled'] = True
+        context['internet_metered_rate_syp'] = system_settings.default_rate_per_hour_syp
+        if active_internet_session:
+            context['manual_row'] = session_row(active_internet_session, timezone.now())
+    elif internet_enabled:
         context.update(_internet_context(
             visit,
             visit.member,
@@ -270,6 +282,9 @@ def current_visit_checkout_qr(request):
 
 @require_POST
 def visit_internet_purchase_start(request):
+    if desk_enabled():
+        messages.info(request, 'يبدأ الموظف الجلسة بعد تأكيد الاتصال.')
+        return redirect('wifi_entry')
     system_settings = get_system_settings()
     if not self_service_enabled(system_settings):
         messages.error(request, 'خدمة الإنترنت الذاتية غير متاحة حالياً.')
@@ -397,6 +412,9 @@ def visit_internet_purchase_start(request):
 
 @require_POST
 def visit_internet_entitlement_start(request, public_code):
+    if desk_enabled():
+        messages.info(request, 'يبدأ الموظف الجلسة بعد تأكيد الاتصال.')
+        return redirect('wifi_entry')
     if not self_service_enabled(get_system_settings()):
         messages.error(request, 'خدمة الإنترنت الذاتية غير متاحة حالياً.')
         return redirect('menu_public')
@@ -435,6 +453,9 @@ def visit_internet_entitlement_start(request, public_code):
 @require_POST
 def visit_internet_session_connect(request, public_code):
     """Relay only this browser's authorized RouterOS HotSpot identity."""
+    if desk_enabled():
+        messages.info(request, 'يبدأ الموظف الجلسة بعد تأكيد الاتصال.')
+        return redirect('wifi_entry')
     if not self_service_enabled(get_system_settings()):
         messages.error(request, 'خدمة الإنترنت الذاتية غير متاحة حالياً.')
         return redirect('menu_public')
@@ -465,7 +486,8 @@ def visit_internet_session_connect(request, public_code):
 
 @require_POST
 def visit_internet_session_stop(request, public_code):
-    if not self_service_enabled(get_system_settings()):
+    manual = desk_enabled()
+    if not manual and not self_service_enabled(get_system_settings()):
         messages.error(request, 'خدمة الإنترنت الذاتية غير متاحة حالياً.')
         return redirect('menu_public')
     credential = resolve_visit_credential(request)
@@ -477,6 +499,17 @@ def visit_internet_session_stop(request, public_code):
         public_code=public_code,
         status=InternetSession.Status.ACTIVE,
     )
+    if session.manual_start_key:
+        try:
+            finish_manual_session(session)
+        except ValidationError as error:
+            messages.error(request, _error_text(error))
+        else:
+            messages.success(request, 'انتهى احتساب الجلسة. افصل جهازك عن الشبكة وأبلغ الموظف.')
+        return redirect('current_visit')
+    if manual:
+        messages.info(request, 'راجع الموظف لإنهاء هذه الجلسة السابقة.')
+        return redirect('current_visit')
     is_basic = GuestWifiGrant.objects.filter(session_id=session.pk).exists()
     fast_network_cleared = True
     try:

@@ -93,10 +93,13 @@ def _managed_metered_network_activated(session):
 
 
 def _session_charge(session, at):
-    return calculate_session_billing(
+    result = calculate_session_billing(
         session.effective_started_at, at, session.rate_per_hour_syp, session.minimum_charge_syp,
         session.minimum_minutes, session.rounding_increment_minutes, session.free_grace_minutes,
     )
+    if session.daily_cap_syp is not None:
+        result['calculated_total_syp'] = min(result['calculated_total_syp'], session.daily_cap_syp)
+    return result
 
 
 def meter_quote(session, *, at=None):

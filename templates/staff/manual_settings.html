@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load static hub_numbers %}
+{% block title %}إعداد مكتب الإنترنت{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/manual_internet.css' %}">{% endblock %}
+{% block content %}
+<section class="manual-desk desk-box" dir="rtl">
+  <div class="desk-line">
+    <h1>{% if package_form %}إعداد الباقة{% else %}إعداد مكتب الإنترنت{% endif %}</h1>
+    <a class="hub-button" href="{% url 'staff_internet' %}">العودة للجلسات</a>
+  </div>
+  {% if package_form %}
+    <p>للجلسة الواحدة حدّد مدة الجلسة. لرصيد الدقائق حدّد الإجمالي. لبطاقة الصلاحية حدّد المدة ووحدتها. التعديلات تخص المبيعات الجديدة.</p>
+  {% else %}
+    <p>إدارة الفوترة من الهاتف أو المتصفح. لا يتحكم هَبّ بأجهزة الزبائن أو بسرعة الشبكة. يتطلب تسجيل العمليات اتصالاً بالإنترنت.</p>
+    <p>عند تفعيل النمط اليدوي تُحال طلبات الزبائن إلى الموظف. يتطلب إرسال الطلبات تفعيل الزيارات وخدمة الزبائن الذاتية.</p>
+    <p>تُفوتر الجلسات المحسوبة تلقائياً على الكاشير. إذا لم تختر منتجاً سيُنشأ منتج مخفي عن المنيو عند تفعيل الفوترة حسب الوقت.</p>
+  {% endif %}
+  <form method="post" class="hub-form">
+    {% csrf_token %}{{ form.non_field_errors }}
+    <div class="desk-fields">
+      {% for field in form %}
+        <div>
+        {% if field.field.widget.input_type == 'checkbox' %}<label class="desk-check">{{ field }} {{ field.label }}</label>
+        {% else %}{{ field.label_tag }}{{ field }}{% endif %}
+        {{ field.errors }}
+        </div>
+      {% endfor %}
+    </div>
+    <button class="hub-button hub-button-primary" type="submit">حفظ</button>
+  </form>
+  {% if package_form %}
+    <a href="{% url 'manual_internet_settings' %}">رجوع للإعدادات</a>
+  {% else %}
+    <div class="desk-line"><h2>الباقات</h2><a class="hub-button" href="{% url 'manual_package_add' %}">إضافة باقة</a></div>
+    {% for p in packages %}<div class="desk-row">
+      <strong>{{ p.name_ar }}</strong><span>{{ p.price_syp|format_syp }} · {{ p.get_access_mode_display }}{% if not p.is_active %} · متوقفة{% endif %}</span>
+      <a class="hub-button" href="{% url 'manual_package_edit' p.pk %}">تعديل</a>
+    </div>{% empty %}<p>لم تضف باقات بعد.</p>{% endfor %}
+  {% endif %}
+</section>
+{% endblock %}

@@ -88,6 +88,7 @@ def _validation_message(error):
 
 def _render_customer_menu(request, *, table=None, error=''):
     context = decorate_menu_context(_menu_context(table=table, request=request), table=table)
+    context['manual_desk'] = getattr(context.get('settings'), 'manual_internet_enabled', False)
     # Catalog product visibility intentionally disables the old Internet storefront.
     # Keep a separate, read-only shortcut into this browser's existing visit.
     context['visit_internet_navigation_enabled'] = bool(

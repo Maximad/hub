@@ -44,7 +44,7 @@ def browser_session_queryset(credential, *, include_legacy=True):
     queryset = InternetSession.objects.filter(visit_id=credential.visit_id)
     owned = Q(browser_binding__credential_id=credential.pk)
     if include_legacy:
-        owned |= Q(browser_binding__isnull=True)
+        owned |= Q(browser_binding__isnull=True, manual_start_key__isnull=True)
     return queryset.filter(owned)
 
 

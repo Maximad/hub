@@ -54,7 +54,9 @@
     {% if can_request_bill %}<p class="hub-help-text">طلب الحساب يبلغ الكاشير فقط. يستمر احتساب الإنترنت الجاري حتى إيقافه.</p>{% endif %}
   </section>
 
-  {% if internet_self_service_enabled %}
+  {% if manual_desk %}
+    {% include "menu/_manual_access.html" %}
+  {% elif internet_self_service_enabled %}
   <section class="hub-card current-visit__internet" id="internet" aria-label="إنترنت هذا الجهاز">
     <div class="menu-section-heading"><span aria-hidden="true"></span><h2>الإنترنت</h2></div>
 

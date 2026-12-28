@@ -576,6 +576,17 @@ def wifi_entry(request):
     menu. Opening the Internet sheet is read-only. RouterOS remains responsible for
     the physical HotSpot session and this view never changes router configuration.
     """
+    from core.services.manual_internet import desk_enabled
+    if desk_enabled():
+        allow_requests = self_service_enabled(get_system_settings())
+        if request.method == 'POST' and request.POST.get('wifi_action') == 'request_fast_approval' and allow_requests:
+            return _request_fast_approval(request)
+        if resolve_visit_credential(request) and get_system_settings().customer_visits_enabled:
+            return redirect(reverse('current_visit') + '?focus=internet#internet')
+        return render(request, 'menu/manual_access.html', {
+            'manual_requests': allow_requests, 'internet_identity_required': True,
+            'internet_metered_rate_syp': get_system_settings().default_rate_per_hour_syp,
+        })
     if request.method == 'POST':
         action = request.POST.get('wifi_action')
         if action == 'request_fast_approval':

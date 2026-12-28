@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import is_owner_or_admin, user_has_capability, require_staff_capability
 from core.models import ActivityLog, HubVisitBrowserCredential, InternetBandwidthProfile, InternetEntitlement, InternetPackage
 from core.services.fast_internet_approval import approval_required, review_approval, pending_approvals_queryset
+from core.services.manual_internet import desk_enabled
 from core.services.internet_operations import requeue_failed_network_operation
 from internet.models import StaffInternetDeviceEvidence, StaffInternetObservedInterval
 from core.services.staff_internet_observation import (
@@ -238,6 +239,9 @@ def _internal_access_page(request, form=None):
 
 
 def staff_internet(request):
+    if desk_enabled():
+        from core.views.manual_internet import desk
+        return desk(request)
     if user_has_capability(request.user, 'members/internet'):
         # The legacy screen renders directly. Attach only authorized, paginated
         # presentation data here rather than duplicating its operational view.
@@ -265,6 +269,8 @@ def staff_fast_internet_approval(request, credential_id):
     if not user_has_capability(request.user, 'members/internet'):
         raise PermissionDenied
     get_object_or_404(HubVisitBrowserCredential, pk=credential_id)
+    if desk_enabled() and request.POST.get('decision') == 'approved':
+        return redirect(reverse('staff_internet') + f'?request={credential_id}#start')
     try:
         result = review_approval(credential_id=credential_id, actor=request.user, decision=request.POST.get('decision'),
                         expected_state=request.POST.get('expected_state', 'pending'))
@@ -283,6 +289,8 @@ def staff_fast_internet_approval(request, credential_id):
 
 @login_required
 def staff_internet_sale(request):
+    if desk_enabled():
+        return redirect('staff_internet')
     action = request.POST.get('internet_action', '').strip() if request.method == 'POST' else ''
     internal_get = request.method == 'GET' and request.GET.get('internal') == '1'
     internal_post = action in {'internal_grant', 'internal_revoke'}

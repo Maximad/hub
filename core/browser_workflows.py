@@ -14,6 +14,73 @@ from core.models import SystemSetting
 
 @override_settings(PUBLIC_HOMEPAGE_ENABLED=True, PUBLIC_JOURNEY_METRICS=False)
 class BrowserWorkflows(TestCase):
+    def test_mobile_manual_internet(self):
+        from datetime import timedelta
+        import uuid
+        from django.utils import timezone
+        from playwright.sync_api import expect, sync_playwright
+        from core.models import InternetPackage, InternetSession
+        from core.settings_helpers import get_system_settings
+
+        get_system_settings.cache_clear()
+        self.addCleanup(get_system_settings.cache_clear)
+        SystemSetting.objects.create(manual_internet_enabled=True, customer_visits_enabled=True,
+                                     customer_internet_self_service_enabled=True)
+        staff = Client()
+        staff.force_login(get_user_model().objects.create_user(
+            username='desk-manager', role='admin', phone='0999119901',
+        ))
+        package = InternetPackage.objects.create(name_ar='باقة الزوار', price_syp=5000,
+                                                  session_minutes_limit=60)
+        url = reverse('staff_internet')
+        response = staff.post(url, {'key': str(uuid.uuid4()), 'mode': 'package',
+                                    'package': package.pk, 'guest_name': 'ليلى', 'confirmed': 'on'})
+        self.assertEqual(response.status_code, 302)
+        session = InternetSession.objects.get()
+        html = staff.get(url).content
+        InternetSession.objects.filter(pk=session.pk).update(authorized_until=timezone.now()-timedelta(seconds=5))
+        update = staff.get(url, {'panel': 'active'}).content
+        screens = [('manual', url, html)]
+        for name, args in [('manual_internet_settings', []), ('manual_package_add', []),
+                           ('staff_internet_end', [session.pk]), ('wifi_entry', [])]:
+            path = reverse(name, args=args)
+            client = Client() if name == 'wifi_entry' else staff
+            screens.append((name, path, client.get(path).content))
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_EXECUTABLE'))
+            for name, path, page_html in screens:
+                self.check_page(browser, name, path, page_html)
+            page = browser.new_page(viewport={'width': 360, 'height': 800})
+            page.set_default_timeout(5000)
+            offline = False
+
+            def serve(route):
+                uri = urlparse(route.request.url)
+                if uri.path.startswith('/static/'):
+                    asset = finders.find(uri.path[len('/static/'):])
+                    if asset:
+                        return route.fulfill(path=asset)
+                if uri.path == url and not offline:
+                    return route.fulfill(body=update if uri.query else html, content_type='text/html; charset=utf-8')
+                return route.abort()
+
+            page.route('**/*', serve)
+            page.goto('http://testserver' + url)
+            page.locator('#id_guest_name').fill('رامي')
+            page.locator('#id_confirmed').check()
+            page.locator('#id_mode').select_option('pass')
+            expect(page.locator('#id_voucher')).to_be_visible()
+            expect(page.locator('#id_package')).to_be_disabled()
+            expect(page.locator('#id_confirmed')).not_to_be_checked()
+            page.locator('[data-refresh]').click()
+            expect(page.locator('[data-manual-panel]')).to_contain_text('انتهى الوقت المسموح')
+            expect(page.locator('#id_guest_name')).to_have_value('رامي')
+            offline = True
+            page.locator('[data-refresh]').click()
+            expect(page.locator('[data-manual-status]')).to_contain_text('الأوقات المعروضة قديمة')
+            browser.close()
+
     def pages(self):
         call_command('bootstrap_masharib', stdout=StringIO())
         config = SystemSetting.objects.first() or SystemSetting.objects.create()
