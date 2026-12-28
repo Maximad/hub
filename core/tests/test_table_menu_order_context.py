@@ -156,6 +156,20 @@ class TableMenuOrderContextTests(TestCase):
         response = self.client.get(reverse('menu_table', kwargs={'qr_token': uuid.uuid4()}))
         self.assertEqual(response.status_code, 404)
 
+    @override_settings(PUBLIC_JOURNEY_METRICS=True)
+    def test_cart_measurement_follows_the_real_submission_and_channel(self):
+        from core.models import GuestJourney
+        for url, mode, channel in [
+            (reverse('menu_public'), Order.FulfillmentMode.INSIDE_SPACE, 'menu'),
+            (reverse('menu_table', kwargs={'qr_token': self.table.qr_token}), Order.FulfillmentMode.TABLE, 'qr'),
+        ]:
+            journey = self.client.get(url).context['journey']
+            self.client.post(reverse('guest_journey'), {'journey': journey, 'step': 'cart'})
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client.post(url, self._post_payload(fulfillment_mode=mode, journey=journey))
+            order = self._created_order_from_response(response)
+            self.assertEqual(GuestJourney.objects.get(channel=channel).order_id, order.pk)
+
     def test_normal_menu_order_has_no_table_and_no_table_leakage(self):
         table_response = self.client.post(
             reverse('menu_table', kwargs={'qr_token': self.table.qr_token}),

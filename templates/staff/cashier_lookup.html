@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load hub_numbers %}
+{% block body_class %}staff-charcoal-cashier{% endblock %}
+{% block title %}اختيار الحساب{% endblock %}
+{% block content %}
+<h2>أكثر من حساب بهذا الرقم</h2>
+<p>تحقّق من الطاولة والوقت والمبلغ قبل فتح الحساب.</p>
+<div class="hub-grid hub-grid-2 bill-choices">
+  <article class="hub-card">
+    <h3>جلسة <bdi>{{ visit.display_number }}</bdi> · {{ visit.get_status_display }}</h3>
+    <p>{{ visit.table|default:"داخل المكان" }} · <bdi>{{ visit.opened_at|date:"Y-m-d H:i" }}</bdi></p>
+    <p>المتبقي {{ visit_row.remaining|format_syp }} · {{ visit_row.payment_label }}</p>
+    <a class="hub-button" href="{% url 'staff_cashier_order' visit.public_code %}">عرض حساب الجلسة</a>
+  </article>
+  <article class="hub-card">
+    <h3>طلب <bdi>{{ order.display_number }}</bdi> · {{ order.get_status_display }}</h3>
+    <p>{{ order.location_label }} · <bdi>{{ order.created_at|date:"Y-m-d H:i" }}</bdi></p>
+    {% if linked %}<p>مرتبط بالجلسة <bdi>{{ linked.visit.display_number }}</bdi> · المتبقي للجلسة {{ linked.remaining|format_syp }}</p>
+    {% elif order.status != "cancelled" %}<p>المتبقي {{ order.remaining_syp|format_syp }}</p>{% endif %}
+    <a class="hub-button" href="{% url 'staff_cashier_order' order.public_code %}">عرض حساب الطلب</a>
+  </article>
+</div>
+<a class="hub-button" href="{% url 'staff_cashier' %}">العودة إلى البحث</a>
+{% endblock %}

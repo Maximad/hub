@@ -4,6 +4,8 @@ from django.conf import settings
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db.models import Prefetch, Q, Exists, OuterRef
 from django.urls import reverse
 from django.utils import timezone
@@ -35,6 +37,7 @@ class PublicEvent:
     is_ongoing: bool
     is_past: bool
     performances: tuple[PublicPerformance, ...] = ()
+    accepts_requests: bool = False
 
 
 def published_events():
@@ -95,7 +98,35 @@ def public_event(event, *, now):
         is_ongoing=bool(first_start < now and first_end and first_end > now),
         is_past=bool(first_end <= now if first_end else first_start < now),
         performances=shows,
+        accepts_requests=bool(event.accepts_attendance_requests and event.capacity
+                              and (not shows or upcoming is not None)
+                              and first_start > now),
     )
+
+
+def public_link(value):
+    try:
+        URLValidator(schemes=['https'])(value)
+    except ValidationError:
+        return ''
+    return value
+
+
+def public_venue():
+    photo = None
+    if settings.PUBLIC_VENUE_PHOTO_ID:
+        photo = MediaAsset.objects.filter(
+            pk=settings.PUBLIC_VENUE_PHOTO_ID, is_active=True,
+            media_type=MediaAsset.MediaType.IMAGE,
+        ).first()
+    return {
+        'address': settings.PUBLIC_VENUE_ADDRESS,
+        'hours': settings.PUBLIC_VENUE_HOURS,
+        'map_url': public_link(settings.PUBLIC_VENUE_MAP),
+        'contact_url': public_link(settings.PUBLIC_VENUE_CONTACT),
+        'image_url': photo.safe_url if photo else '',
+        'image_alt': photo.alt_text_ar if photo else '',
+    }
 
 
 def public_homepage_context(*, now=None, preview_feature=None):
@@ -106,7 +137,9 @@ def public_homepage_context(*, now=None, preview_feature=None):
     hero, reason = resolve_homepage_feature(now=now, fallback_event=events[0] if events else None,
                                           preview_feature=preview_feature)
     discovery = public_discovery_context(now=now)
-    return {'events': events, 'featured_event': events[0] if events else None, 'hero': hero,
+    return {'venue': public_venue(), 'primary_feature': settings.PUBLIC_HOMEPAGE_ENABLED and
+            bool(events or (hero and hero.source_kind != 'evergreen')),
+            'events': events, 'featured_event': events[0] if events else None, 'hero': hero,
             'feature_resolution': reason, 'public_homepage_live': settings.PUBLIC_HOMEPAGE_ENABLED,
             'nav_programs': bool(discovery['programs']), 'nav_popups': bool(discovery['popups']),
             'nav_memberships': bool(discovery['memberships']), **discovery}

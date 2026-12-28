@@ -20,6 +20,7 @@ from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from operations.dates import current_business_date
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -243,7 +244,7 @@ def _speed_label(kbps):
 
 
 def _date_range_form(request, *, default_days=0):
-    today = timezone.localdate()
+    today = current_business_date()
     values = {
         'start': request.GET.get('start') or today - timedelta(days=default_days),
         'end': request.GET.get('end') or today,
@@ -361,7 +362,9 @@ def internet_provider_dashboard(request):
         Q(valid_until__isnull=True) | Q(valid_until__gt=now)
     )
     sessions = _provider_sessions(partner)
-    _, revenue_today = _revenue_report(partner, today, today)
+    # Financial shares use the trading cutoff. Daily connectivity quotas reset at midnight.
+    trading_day = current_business_date(now)
+    _, revenue_today = _revenue_report(partner, trading_day, trading_day)
     operations_state = InternetOperationsState.objects.filter(key='default').first()
     metrics = {
         'active_sessions': sessions.filter(status=InternetSession.Status.ACTIVE).count(),

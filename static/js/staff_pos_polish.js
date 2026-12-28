@@ -129,4 +129,16 @@
     selectMode('table', false);
     syncTableControl();
   }
+  function showDestination() {
+    const table = tableSelect?.value && !tableSelect.disabled
+      ? tableSelect.selectedOptions[0].textContent.trim()
+      : select.selectedOptions[0]?.textContent.trim();
+    const bill = !visitSelect?.value ? 'اختر الحساب' : visitSelect.value === 'separate'
+      ? 'فاتورة منفصلة' : visitSelect.selectedOptions[0].textContent.trim().split('—')[0];
+    form.querySelectorAll('[data-bill-destination]').forEach(label => {
+      label.textContent = [table, bill].filter(Boolean).join(' · ');
+    });
+  }
+  form.addEventListener('change', showDestination);
+  showDestination();
 })();

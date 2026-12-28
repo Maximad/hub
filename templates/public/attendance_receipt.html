@@ -1,6 +1,8 @@
 {% extends 'public/base.html' %}
 {% block title %}حالة طلب الحضور | هَبّ السويداء{% endblock %}
 {% block content %}<div class="ph-wrap ph-section ph-attendance"><h1>حالة طلب الحضور</h1><h2>{{ receipt.title }}</h2><p>عدد الأشخاص: {{ receipt.party_size }}</p>{% include 'public/_attendance_dates.html' %}<p role="status" class="ph-notice">{{ receipt.status_label }}</p>
+{% if response_window %}<p>{{ response_window }}</p>{% endif %}
+<p>تابع حالة الطلب من هذا المتصفح قبل التوجّه للمكان. إذا اقترب الموعد ولم يصلك تأكيد، راجع فريق الاستقبال.</p>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if can_claim %}
 <section class="ph-notice"><h3>احفظ الطلب في حسابك</h3>

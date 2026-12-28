@@ -9,7 +9,7 @@ import uuid
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.utils import timezone
+from operations.dates import current_business_date
 
 from accounts.permissions import can_approve_partial_payment
 from core.models import (
@@ -121,7 +121,7 @@ def record_consumption(*, actor, order_id, order_item_id, category, quantity,
             order=order, order_item=order_item, discount=discount,
             category=category, owner_treatment=owner_treatment, quantity=amount_qty,
             retail_value_syp=amount_syp, estimated_cost_syp=estimated_cost,
-            business_date=timezone.localdate(), reason=reason,
+            business_date=current_business_date(), reason=reason,
             beneficiary_note=beneficiary_note, request_key=request_key,
             created_by=actor, approved_by=actor,
         )

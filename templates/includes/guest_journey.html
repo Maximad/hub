@@ -1,0 +1,3 @@
+{% load static %}
+<input type="hidden" name="journey" value="{{ journey }}" data-observe="{% url 'guest_journey' %}">
+<script defer src="{% static 'js/guest_journey.js' %}"></script>

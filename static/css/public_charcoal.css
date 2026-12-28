@@ -309,3 +309,67 @@ body.hub-page.wifi-entry-page .wifi-welcome__hero-edit{
   background:#fff!important;color:#111!important;border-color:#aaa!important;box-shadow:none!important;
  }
 }
+
+/* Component display rules must never resurrect filtered items or hidden controls. */
+body.hub-page.public-menu-page .menu-public [hidden] {display:none}
+body.hub-page.public-menu-page .menu-search-empty {
+  padding:1.2rem;text-align:center;border-radius:16px;background:var(--pc-raised);
+  border:1px solid var(--pc-border);color:var(--pc-text)
+}
+body.hub-page.public-menu-page .menu-search-empty [role=status]{font-size:1.25rem;font-weight:800}
+body.hub-page.public-menu-page .menu-cart-review .menu-cart-list > li.public-menu-cart-item {
+  display:grid;grid-template-columns:minmax(0,1fr);padding:1rem;gap:.65rem;
+  background:var(--pc-raised);color:var(--pc-text);border:1px solid #53616b;border-radius:16px
+}
+body.hub-page.public-menu-page .menu-cart-review :is(.public-menu-cart-item__summary strong,
+ .public-menu-cart-item__summary .hub-money,.public-menu-cart-stepper span,.public-menu-cart-item__options,
+ .public-menu-cart-item__options small,.public-menu-checkout label:not(.menu-option-chip),.public-menu-checkout h4),
+body.hub-page.public-menu-page .menu-public__heading :is(p,small),
+body.hub-page.public-member-page .hub-table th {color:var(--pc-text)}
+body.hub-page.public-menu-page .menu-cart-review .public-menu-cart-stepper {
+  background:var(--pc-bg);color:var(--pc-text);border:1px solid #627078;border-radius:12px
+}
+body.hub-page.public-menu-page .menu-cart-review .menu-cart-actions {
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem
+}
+body.hub-page.public-menu-page .menu-cart-review :is(.public-menu-cart-edit,.checkout-note summary,.return-to-menu),
+body.hub-page.public-member-page main a:not(.hub-button){color:#80ead8;cursor:pointer}
+body.hub-page.public-menu-page .menu-cart-review .public-menu-cart-remove {color:#ffb4a1}
+body.hub-page.public-menu-page .menu-cart-review .public-menu-checkout-fields label {
+  display:flex;justify-content:space-between;align-items:center
+}
+body.hub-page.public-menu-page .menu-cart-review :is(label small,.public-menu-cart-header p) {color:#c3d1db}
+body.hub-page.public-menu-page .menu-cart-review :is(.hub-sticky-actions,.menu-submit-wrap,.public-menu-cart-submit-footer) {
+  background:var(--pc-surface);border-color:var(--pc-border)
+}
+body.hub-page.public-menu-page .menu-cart-review .return-to-menu {
+  border:none;background:transparent;font:inherit;min-height:44px;width:100%
+}
+body.hub-page.public-menu-page .menu-cart-review .public-menu-submit {
+  color:#102926;background:#3bd5bb;border-radius:14px;min-height:50px
+}
+body.hub-page.public-menu-page .menu-cart-review .checkout-note summary {padding-block:.65rem}
+body.hub-page.public-menu-page .menu-public :focus-visible {outline:3px solid #ffbd77;outline-offset:2px}
+@media(min-width:1024px){
+  body.hub-page.public-menu-page .return-to-menu {display:none}
+}
+
+body.hub-page.public-menu-page .menu-public .menu-public__header :is(p, strong, .menu-public__eyebrow) {
+  color:var(--pc-text)
+}
+body.hub-page.public-menu-page .hub-skip-to-content {color:#80ead8}
+
+body.hub-page.public-menu-page .menu-public .menu-public__header .menu-public__heading > p,
+body.hub-page.public-menu-page .menu-public .menu-public__header .menu-public__heading .menu-public__brand,
+body.hub-page.public-menu-page .menu-public .menu-public__header p.menu-public__table-banner {color:#edf3f3}
+body.hub-page.public-menu-page.customer-space-nav-active .customer-space-nav {background:#20272c;border-color:#485862}
+body.hub-page.public-menu-page.customer-space-nav-active .customer-space-nav :is(.customer-space-nav__cart,.is-active) {
+  background:#3bd5bb!important;color:#102926!important
+}
+body.hub-page.public-menu-page.customer-space-nav-active .customer-space-nav .customer-space-nav__badge {
+  background:#102926;color:#fff
+}
+body.hub-page.public-menu-page .menu-public .menu-public__table-banner {gap:.4rem;flex-wrap:wrap}
+body.hub-page.public-menu-page .customer-space-nav .customer-space-nav__cart[data-empty="true"] .customer-space-nav__badge {
+  opacity:1
+}

@@ -11,7 +11,7 @@ from django.shortcuts import redirect, render, get_object_or_404
 from django.utils import timezone
 from accounts.permissions import require_staff_capability, can_approve_partial_payment
 from catalog.models import MediaAsset
-from core.finance import finance_summary_for_date, current_business_date
+from core.finance import current_business_date
 from core.currency_forms import CurrencyEntryFormService
 from core.services.posting.context import PostingContext
 from core.services.posting import order_payments as order_payment_posting
@@ -103,7 +103,7 @@ def staff_customer_payment_reverse(request, payment_id):
             code = request.POST.get('reason_code') or CancellationReason.OTHER
             context = PostingContext(
                 actor=request.user, approver=request.user,
-                business_date=timezone.localdate(),
+                business_date=current_business_date(),
                 idempotency_key=f'customer-refund:{payment.pk}:{token}',
                 channel='staff-finance',
                 request_metadata={
@@ -130,15 +130,14 @@ def staff_customer_payment_reverse(request, payment_id):
         'reason_codes': CancellationReason.choices,
         'errors': errors,
         'idempotency_key': request.POST.get('idempotency_key') or str(uuid4()),
-        'business_date': timezone.localdate(),
+        'business_date': current_business_date(),
     })
 
 
 @require_staff_capability('finance')
 def staff_finance_home(request):
     day = _parse_report_date(request.GET.get('date','').strip())
-    _rows, sums = _build_day_report(day)
-    finance = finance_summary_for_date(day, sums)
+    _rows, sums, finance = _build_day_report(day, include_finance=True)
     return render(request, 'staff/finance_home.html', {'report_date': day, 'sums': sums, 'finance': finance})
 
 @require_staff_capability('finance')
@@ -197,7 +196,8 @@ def staff_expense_new(request):
 
 @require_staff_capability('finance')
 def staff_cashbox(request):
-    day=_parse_report_date(request.GET.get('date','').strip()); _rows,sums=_build_day_report(day); finance=finance_summary_for_date(day,sums)
+    day = _parse_report_date(request.GET.get('date', '').strip())
+    _rows, sums, finance = _build_day_report(day, include_finance=True)
     movements=CashMovement.objects.filter(business_date=day).select_related('created_by','vendor','related_expense')
     return render(request,'staff/finance_cashbox.html',{'report_date':day,'sums':sums,'finance':finance,'movements':movements})
 
@@ -298,7 +298,7 @@ def staff_daily_closes(request):
 @require_staff_capability('finance')
 def staff_daily_close_detail(request, close_id):
     close=get_object_or_404(DailyClose.objects.select_related('closed_by','reopened_by').prefetch_related('revisions'), pk=close_id)
-    rows,sums=_build_day_report(close.business_date); finance=finance_summary_for_date(close.business_date,sums)
+    rows, sums, finance = _build_day_report(close.business_date, include_finance=True)
     purchases=Purchase.objects.filter(business_date=close.business_date).select_related('vendor')
     expenses=Expense.objects.filter(business_date=close.business_date).select_related('category','vendor')
     movements=CashMovement.objects.filter(business_date=close.business_date).select_related('vendor','created_by')

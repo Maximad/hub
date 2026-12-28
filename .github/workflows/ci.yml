@@ -173,6 +173,7 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
           python scripts/check-consumption-mobile.py
+          python manage.py test core.browser_workflows --noinput
 
       - name: Upload consumption mobile preview
         if: always()

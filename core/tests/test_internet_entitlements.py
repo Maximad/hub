@@ -501,8 +501,23 @@ class InternetHttpWorkflowTests(TestCase):
             key='internet-sale:cash-finance-once:payment').count(), 1)
         self.assertEqual(PostingBatch.objects.filter(
             operation_type='order_payment.collect').count(), 1)
-        totals = close_totals(self.cashbox, timezone.localdate())
+        from operations.services import current_business_date
+        self.assertEqual(movement.business_date, current_business_date(first.order.created_at))
+        totals = close_totals(self.cashbox, current_business_date(first.order.created_at))
         self.assertEqual(totals['cash_receipts'], Decimal('2000'))
+
+    @override_settings(BUSINESS_DAY_CUTOFF_HOUR=4, TIME_ZONE='Asia/Damascus')
+    def test_overnight_sale_uses_the_open_business_day(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        at = datetime(2026, 6, 26, 1, 30, tzinfo=ZoneInfo('Asia/Damascus'))
+        with patch('core.services.internet_access.timezone.now', return_value=at):
+            create_commercial_sale(
+                self.package, payment_method=Payment.Method.CASH, actor=self.staff,
+                idempotency_key='overnight-sale',
+            )
+        self.assertEqual(close_totals(self.cashbox, date(2026, 6, 25))['cash_receipts'], Decimal('2000'))
+        self.assertEqual(close_totals(self.cashbox, date(2026, 6, 26))['cash_receipts'], Decimal('0'))
 
     def test_idempotency_key_reuse_for_different_sale_intent_is_rejected(self):
         original = create_commercial_sale(
@@ -523,8 +538,9 @@ class InternetHttpWorkflowTests(TestCase):
         self.assertEqual((Order.objects.count(), Payment.objects.count()), (1, 1))
 
     def test_cash_sale_respects_closed_period_without_partial_commercial_records(self):
+        from operations.services import current_business_date
         DailyClose.objects.create(
-            account=self.cashbox, business_date=timezone.localdate(),
+            account=self.cashbox, business_date=current_business_date(),
             status=DailyClose.Status.CLOSED, is_finalized=True)
 
         with self.assertRaises(ClosedPeriodError):

@@ -137,7 +137,7 @@ class CsrfTemplateAuditTests(SimpleTestCase):
             source = template.read_text()
             if not re.search(r'<form\b[^>]*\bmethod\s*=\s*["\']?post', source, re.I):
                 continue
-            relative_path = str(template.relative_to(root))
+            relative_path = template.relative_to(root).as_posix()
             if '{% csrf_token %}' in source:
                 continue
             marker = EXTERNAL_POST_EXEMPTIONS.get(relative_path)

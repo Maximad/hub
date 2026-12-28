@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load static l10n %}
 {% block title %}مالية الفعالية{% endblock %}
 {% block content %}
 <section class="hub-section" dir="rtl" style="max-width:1100px;margin-inline:auto">
@@ -23,6 +23,20 @@
       <p class="hub-message hub-message-error">تنبيه: يوجد {{ report.cancelled_booking_receipts_syp }} ل.س من إيصالات فعالة مرتبطة بحجوزات ملغاة؛ راجع عمليات الاسترداد يدوياً.</p>
     {% endif %}
   </section>
+
+  <details class="hub-card hub-section">
+    <summary>تقدير مساهمة الفعالية لكل ساعة إشغال</summary>
+    <p>حساب تجريبي محلي بالليرة السورية. يبدأ بفرق النقد الموثق ولا يحفظ أي قيد. أدخل صفراً عند التحقق من عدم وجود مبلغ. لا تكرر مصروفاً مسجلاً.</p>
+    <div class="hub-form" data-pilot data-base="{{ report.known_cash_difference_syp|unlocalize }}">
+      <label>هامش الضيافة خلال الفعالية بعد كلفتها <input class="hub-input" type="number" step="1" data-amount="1" required></label>
+      <label>هامش فترة عادية مماثلة في المساحة نفسها <input class="hub-input" type="number" step="1" data-amount="-1" required></label>
+      <label>تكاليف مباشرة إضافية غير مدرجة <input class="hub-input" type="number" min="0" step="1" data-amount="-1" required></label>
+      <label>استردادات غير مخصومة من المقبوضات <input class="hub-input" type="number" min="0" step="1" data-amount="-1" required></label>
+      <label>مجموع ساعات إشغال القاعات <input class="hub-input" type="number" min="0.01" step="any" data-units required></label>
+      <output aria-live="polite">أكمل البيانات لحساب المساهمة التقديرية.</output>
+    </div>
+    <script defer src="{% static 'js/pilot_estimate.js' %}"></script>
+  </details>
 
   <section class="hub-card hub-section">
     <h2 class="hub-section-title">ربط مصروف معتمد ومسجل في مالية هَبّ</h2>

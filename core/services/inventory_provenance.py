@@ -64,7 +64,10 @@ def quantity_provenance(items):
         unit = audit['before_snapshot'].get('unit') if audit else None
         if not isinstance(unit, str):
             unit = None
-        later = bool(audit and movement and movement['created_at'] >= audit['created_at'])
+        # A count and its own corrective movement can share a timestamp.
+        # Keep a distinct movement at that instant visible for reconciliation.
+        later = bool(audit and movement and movement['pk'] != after.get('movement_id')
+                     and movement['created_at'] >= audit['created_at'])
         same_unit = unit == item.unit
         matches = quantity is not None and same_unit and quantity == item.current_quantity
         if not audit:

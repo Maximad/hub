@@ -92,6 +92,25 @@ def _managed_metered_network_activated(session):
     ).exists()
 
 
+def _session_charge(session, at):
+    return calculate_session_billing(
+        session.effective_started_at, at, session.rate_per_hour_syp, session.minimum_charge_syp,
+        session.minimum_minutes, session.rounding_increment_minutes, session.free_grace_minutes,
+    )
+
+
+def meter_quote(session, *, at=None):
+    """Read-only snapshot. An unprovisioned device has no running meter."""
+    from core.models import InternetSession
+    if (session.status != InternetSession.Status.ACTIVE or session.entitlement_id
+            or session.billing_mode != InternetSession.BillingMode.OPEN_METERED):
+        return None
+    at = at or timezone.now()
+    if not _managed_metered_network_activated(session):
+        return {'pending': True, 'rate': session.rate_per_hour_syp}
+    return {'at': at, 'rate': session.rate_per_hour_syp, **_session_charge(session, at)}
+
+
 @transaction.atomic
 def finalize_internet_session(session, ended_by, manual_total=None, override_reason=None, ended_at=None):
     """Finalize a manual internet/workspace billing session and safely deduct prepaid minutes."""
@@ -107,7 +126,7 @@ def finalize_internet_session(session, ended_by, manual_total=None, override_rea
     duration = calculate_session_duration_minutes(started_at, ended_at)
     calculated_total = 0
     if session.billing_mode not in {InternetSession.BillingMode.FREE, InternetSession.BillingMode.PREPAID}:
-        billing = calculate_session_billing(started_at, ended_at, session.rate_per_hour_syp, session.minimum_charge_syp, session.minimum_minutes, session.rounding_increment_minutes, session.free_grace_minutes)
+        billing = _session_charge(session, ended_at)
         calculated_total = billing['calculated_total_syp']
         billable_minutes = billing['billable_minutes']
 

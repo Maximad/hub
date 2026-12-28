@@ -61,7 +61,8 @@
     {% if active_internet_session %}
     <article class="customer-space-service-card current-visit__internet-status">
       {% if active_internet_session.billing_mode == 'free' %}
-        {% if active_internet_session.network_ready %}<span class="hub-badge hub-badge-info">أساسي · مفعّل</span>{% else %}<span class="hub-badge hub-badge-warning">جارٍ تجهيز الاتصال</span>{% endif %}
+        {% include "includes/meter_quote.html" with quote=active_internet_session.meter_quote only %}
+      {% if active_internet_session.network_ready %}<span class="hub-badge hub-badge-info">أساسي · مفعّل</span>{% else %}<span class="hub-badge hub-badge-warning">جارٍ تجهيز الاتصال</span>{% endif %}
         <strong>إنترنت أساسي</strong>
       {% else %}
         {% if active_internet_session.network_ready %}<span class="hub-badge hub-badge-success">سريع · مفعّل</span>{% else %}<span class="hub-badge hub-badge-warning">جارٍ تجهيز الاتصال</span>{% endif %}

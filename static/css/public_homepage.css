@@ -108,3 +108,5 @@ body.public-home{--ph-paper:#f4f0e8;--ph-ink:#202722;--ph-green:#223a34;--ph-acc
 .public-home .ph-attendance-list{display:grid;gap:1.5rem;margin-block:2rem}
 .public-home .ph-attendance-list h2{font-size:1.5rem;margin-bottom:.75rem}
 .public-home .ph-attendance-date{font-size:.9rem;line-height:2;margin-block:.5rem}
+
+.ph-venue-photo{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}

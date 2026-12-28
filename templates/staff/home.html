@@ -78,30 +78,27 @@
   </details>
   {% endif %}
 
-
-
-
-
-  <section class="ops-brand-internet" aria-labelledby="ops-brand-internet-title">
-    <div class="ops-brand-internet__title"><span class="ops-brand-internet__icon">{% include "includes/staff_icon.html" with name="wifi" %}</span><div><h3 id="ops-brand-internet-title">إنترنت اليوم</h3><p>رمز اتصال الضيوف والإدارة السريعة</p></div></div>
-    <div class="ops-brand-internet__code">
-    {% if guest_wifi_pin %}
-    <details open class="ops-pin-compact">
-      <summary>رمز الإنترنت المجاني لليوم {% if guest_wifi_board_task and guest_wifi_board_task.status != 'done' %}<span class="hub-badge hub-badge-warning">يلزم تحديث اللوحة</span>{% endif %}</summary>
-      <div class="ops-pin-compact__body"><div class="ops-brand-pin__line"><strong dir="ltr" data-guest-wifi-pin>{{ guest_wifi_pin }}</strong><button type="button" class="ops-brand-pin__copy" data-copy-guest-wifi aria-label="نسخ رمز الإنترنت المجاني">نسخ الرمز</button></div><span class="ops-brand-pin__copy-status hub-visually-hidden" data-copy-guest-wifi-status role="status" aria-live="polite"></span>
-        <p>يُحدّث مع يوم العمل، ويُكتب على لوحة هَبّ.</p>
-        <a href="{% url 'staff_operational_tasks' %}">{% if guest_wifi_board_task and guest_wifi_board_task.status == 'done' %}تم تحديث اللوحة · المهام{% else %}مهمة تحديث اللوحة{% endif %}</a>
-      </div>
-    </details>
-    {% endif %}
-      {% if not guest_wifi_pin %}<p class="ops-brand-internet__disabled">رمز الإنترنت المجاني غير مفعّل حالياً.</p>{% endif %}
-    </div>
-    <div class="ops-brand-internet__actions">
-      {% if staff_caps.internet_billing %}<a class="ops-brand-internet__manage" href="{% url 'staff_internet' %}">إدارة الإنترنت</a>{% endif %}
-      {% if staff_attention.internet_count %}<a class="ops-brand-internet__pending" href="#staff-attention"><strong>{{ staff_attention.internet_count }}</strong> طلب موافقة إنترنت سريع</a>{% endif %}
-    </div>
+  {% if prep_next %}
+  <section class="hub-card shift-priority" aria-labelledby="prep-next">
+    <h3 id="prep-next">الأقدم بانتظار التحضير</h3>
+    {% for item in prep_next %}
+    <a href="{% url 'staff_kitchen' %}?status=active">
+      <strong>{{ item.quantity }} × {{ item.product_name_ar_snapshot }}</strong>
+      <span>{{ item.order.display_number }} · {{ item.order.table|default:"بدون طاولة" }} · منذ {{ item.order.created_at|timesince }}</span>
+    </a>
+    {% endfor %}
   </section>
-
+  {% endif %}
+  {% if manager_view %}
+    {% if previous_open_business_day or workspace_stats.stale_visits or workspace_stats.historical_to_collect or workspace_stats.carryover_orders %}
+    <section class="hub-card shift-priority" aria-label="بحاجة إلى مراجعة">
+      {% if previous_open_business_day %}<a href="{% url 'staff_close_day' %}">يوم بلا إغلاق · {{ previous_open_business_day.business_date|date:"Y-m-d" }}</a>{% endif %}
+      {% if workspace_stats.stale_visits %}<a href="{% url 'staff_visits' %}">جلسات قديمة · {{ workspace_stats.stale_visits }}</a>{% endif %}
+      {% if workspace_stats.historical_to_collect %}<a href="{% url 'staff_cashier' %}">فواتير منفصلة سابقة بانتظار القبض · {{ workspace_stats.historical_to_collect }}</a>{% endif %}
+      {% if workspace_stats.carryover_orders %}<a href="{% url 'staff_orders' %}">طلبات سابقة ما زالت نشطة · {{ workspace_stats.carryover_orders }}</a>{% endif %}
+    </section>
+    {% endif %}
+  {% endif %}
 
   <nav class="ops-brand-shortcuts" aria-label="الإجراءات الأساسية">
     {% if staff_caps.pos %}
@@ -188,6 +185,28 @@
   </section>
   {% endif %}
 
+
+  {% if guest_wifi_pin %}
+  <section class="ops-brand-internet" aria-labelledby="ops-brand-internet-title">
+    <div class="ops-brand-internet__title"><span class="ops-brand-internet__icon">{% include "includes/staff_icon.html" with name="wifi" %}</span><div><h3 id="ops-brand-internet-title">إنترنت اليوم</h3><p>رمز اتصال الضيوف والإدارة السريعة</p></div></div>
+    <div class="ops-brand-internet__code">
+    {% if guest_wifi_pin %}
+    <details open class="ops-pin-compact">
+      <summary>رمز الإنترنت المجاني لليوم {% if guest_wifi_board_task and guest_wifi_board_task.status != 'done' %}<span class="hub-badge hub-badge-warning">يلزم تحديث اللوحة</span>{% endif %}</summary>
+      <div class="ops-pin-compact__body"><div class="ops-brand-pin__line"><strong dir="ltr" data-guest-wifi-pin>{{ guest_wifi_pin }}</strong><button type="button" class="ops-brand-pin__copy" data-copy-guest-wifi aria-label="نسخ رمز الإنترنت المجاني">نسخ الرمز</button></div><span class="ops-brand-pin__copy-status hub-visually-hidden" data-copy-guest-wifi-status role="status" aria-live="polite"></span>
+        <p>يُحدّث مع يوم العمل، ويُكتب على لوحة هَبّ.</p>
+        <a href="{% url 'staff_operational_tasks' %}">{% if guest_wifi_board_task and guest_wifi_board_task.status == 'done' %}تم تحديث اللوحة · المهام{% else %}مهمة تحديث اللوحة{% endif %}</a>
+      </div>
+    </details>
+    {% endif %}
+
+    </div>
+    <div class="ops-brand-internet__actions">
+      {% if staff_caps.internet_billing %}<a class="ops-brand-internet__manage" href="{% url 'staff_internet' %}">إدارة الإنترنت</a>{% endif %}
+      {% if staff_attention.internet_count %}<a class="ops-brand-internet__pending" href="#staff-attention"><strong>{{ staff_attention.internet_count }}</strong> طلب موافقة إنترنت سريع</a>{% endif %}
+    </div>
+  </section>
+  {% endif %}
 
   <details class="ops-dashboard-filter">
     <summary>{% include "includes/staff_icon.html" with name="filter" %}<span>بحث وتصفية</span></summary>

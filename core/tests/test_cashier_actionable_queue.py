@@ -68,3 +68,32 @@ class CashierActionableQueueTests(TestCase):
         response = self.client.get(reverse('staff_cashier'))
         self.assertEqual([row['visit'].pk for row in response.context['visit_rows']], [visit.pk])
         self.assertEqual(response.context['review_count'], 15)
+
+    def test_all_ages_before_pagination(self):
+        older = self._order()
+        visit = HubVisit.objects.create(table=self.table)
+        self._order(visit=visit)
+        for _ in range(101):
+            self._order(paid=True)
+        HubVisit.objects.bulk_create([HubVisit(table=self.table) for _ in range(101)])
+        response = self.client.get(reverse('staff_cashier'))
+        self.assertEqual(response.context['collect_count'], 2)
+        self.assertEqual(response.context['review_count'], 202)
+        self.assertEqual(response.context['visit_rows'][0]['visit'], visit)
+        self.assertEqual(response.context['standalone_rows'][0]['order'], older)
+        history = self.client.get(reverse('staff_cashier'), {'view': 'review', 'order_page': 6})
+        self.assertEqual(len(history.context['standalone_rows']), 1)
+
+    def test_conflicting_numbers_require_a_choice(self):
+        order = self._order()
+        visit = HubVisit.objects.create(id=order.pk, table=self.table)
+        self._order(visit=visit)
+        url = reverse('staff_cashier')
+        choice = self.client.get(url, {'q': visit.display_number})
+        self.assertContains(choice, 'أكثر من حساب بهذا الرقم')
+        for prefix, target in [('طلب ', order), ('V-', visit), ('جلسة ', visit), ('O-', order)]:
+            link = reverse('staff_cashier_order', args=[target.public_code])
+            self.assertContains(choice, link)
+            self.assertRedirects(self.client.get(url, {'q': prefix + str(order.pk)}), link,
+                                 fetch_redirect_response=False)
+        self.assertFalse(Payment.objects.exists())

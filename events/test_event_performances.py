@@ -30,7 +30,10 @@ class EventPerformanceTests(TestCase):
             username='performance-admin', phone='+963991000100',
             password='staff', role='admin',
         )
-        start = timezone.now() + timedelta(days=9)
+        # A ten-minute check-in window must stay on the selected local day.
+        start = (timezone.now().astimezone(DAMASCUS) + timedelta(days=9)).replace(
+            hour=14, minute=0, second=0, microsecond=0,
+        )
         self.event = Event.objects.create(
             title_ar='ليلة ستاند أب', starts_at=start,
             ends_at=start + timedelta(hours=2), capacity=2,

@@ -51,6 +51,19 @@ for _setting_name in (
 # Explicit release gate: keep the existing root until reviewed and enabled.
 PUBLIC_HOMEPAGE_ENABLED = bool_env('PUBLIC_HOMEPAGE_ENABLED', False)
 
+# Public venue information, independent of the site's canonical hostname.
+PUBLIC_VENUE_ADDRESS = os.getenv('PUBLIC_VENUE_ADDRESS', 'هَبّ السويداء، سوريا · PH39+VP3').strip()
+PUBLIC_VENUE_HOURS = os.getenv('PUBLIC_VENUE_HOURS', 'من 12 ظهراً حتى 12 منتصف الليل').strip()
+PUBLIC_VENUE_MAP = os.getenv(
+    'PUBLIC_VENUE_MAP',
+    'https://www.google.com/maps/place/هَب+السويداء/@32.705006,36.5671031,17z/'
+    'data=!3m1!4b1!4m6!3m5!1s0x151bd500571ddcf9:0x9285178e3515f28d!8m2!3d32.705006!4d36.569678!16s%2Fg%2F11zzy907vr',
+).strip()
+PUBLIC_VENUE_CONTACT = os.getenv('PUBLIC_VENUE_CONTACT', '').strip()
+PUBLIC_VENUE_PHOTO_ID = non_negative_int_env('PUBLIC_VENUE_PHOTO_ID', 0)
+PUBLIC_JOURNEY_METRICS = bool_env('PUBLIC_JOURNEY_METRICS', False)
+PUBLIC_ATTENDANCE_RESPONSE = os.getenv('PUBLIC_ATTENDANCE_RESPONSE', '').strip()
+
 DEBUG = bool_env('DJANGO_DEBUG', False)
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', '').strip()
 _SECRET_KEY_PLACEHOLDERS = {

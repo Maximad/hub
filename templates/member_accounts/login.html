@@ -15,9 +15,8 @@
     <button class="hub-button hub-button-primary" type="submit">إرسال رمز التحقق</button>
   </form>
   {% else %}
-  <p role="status">إرسال رموز الدخول غير متاح حالياً. حاول لاحقاً أو اطلب رابط تفعيل من فريق هَب بعد التحقق من هويتك.</p>
+  <p role="status">إرسال رموز الدخول غير متاح حالياً. جرّب لاحقاً لتسجيل الدخول برمز على هاتفك. إذا كنت في هَبّ، راجع الاستقبال للحصول على رابط تفعيل بعد التحقق من هويتك.</p>
   <p><a class="hub-button hub-button-secondary" href="{% url 'member_account_login' %}?next={{ next_path|urlencode }}">إعادة المحاولة</a></p>
   {% endif %}
-  <p class="hub-help-text">إذا لم يصلك الرمز، يمكنك طلب رابط تفعيل جديد من إدارة هَب.</p>
 </section>
 {% endblock %}

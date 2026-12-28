@@ -22,6 +22,7 @@ from core.models import (
     Payment,
     Shift,
 )
+from operations.dates import current_business_date
 from core.services.internet_access import end_usage_session
 from core.services.network_operations import enqueue_network_operation
 from core.services.visit_internet import finalize_visit_metered_session
@@ -33,14 +34,6 @@ from .models import BusinessDay, BusinessDayException, StaffDailyCodeReceipt
 
 TERMINAL_ORDER_STATUSES = {Order.Status.SERVED, Order.Status.CANCELLED}
 STAFF_CODE_DIGITS = 6
-
-
-def current_business_date(at=None):
-    at = timezone.localtime(at or timezone.now())
-    cutoff_hour = int(getattr(settings, 'BUSINESS_DAY_CUTOFF_HOUR', 4))
-    if at.hour < cutoff_hour:
-        return (at - timedelta(days=1)).date()
-    return at.date()
 
 
 def business_day_bounds(day):

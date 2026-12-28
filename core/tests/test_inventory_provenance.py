@@ -80,6 +80,14 @@ class InventoryProvenanceTests(TestCase):
         self.assertEqual(result['state'], 'matches_count')
         self.assertFalse(result['has_later_movements'])
 
+    def test_equal_timestamps_only_exclude_the_counts_own_correction(self):
+        audit, _ = self.count('2')
+        StockMovement.objects.filter(inventory_item=self.item).update(created_at=audit.created_at)
+        self.assertEqual(self.provenance()['state'], 'matches_count')
+        other = self.movement()
+        StockMovement.objects.filter(pk=other.pk).update(created_at=audit.created_at)
+        self.assertTrue(self.provenance()['has_later_movements'])
+
     def test_backdated_receipt_record_is_visible_without_claiming_application(self):
         old = self.movement(reason='حركة قديمة')
         audit, _ = self.count()

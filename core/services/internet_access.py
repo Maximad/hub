@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F, Sum
 from django.utils import timezone
+from operations.dates import current_business_date
 
 from core.models import (ActivityLog, InternetAccessDevice, InternetEntitlement,
                          InternetPackage, InternetPartner, InternetRevenueShare, InternetRevenueShareAdjustment,
@@ -198,7 +199,7 @@ def create_entitlement(package, *, member=None, guest_name='', guest_phone='', o
     )
     ActivityLog.objects.create(actor=created_by, action='internet.entitlement_created',
                                details={'entitlement': str(entitlement.public_code)})
-    snapshot_revenue_share(entitlement, share_percent=partner_share_percent)
+    snapshot_revenue_share(entitlement, business_date=current_business_date(now), share_percent=partner_share_percent)
     return entitlement
 
 
@@ -406,7 +407,7 @@ def snapshot_revenue_share(entitlement, business_date=None, share_percent=None):
         'package': entitlement.package, 'order': entitlement.order,
         'payment': entitlement.payment, 'gross_amount_syp': gross, 'share_percent': percent,
         'partner_amount_syp': partner_amount, 'hub_amount_syp': gross - partner_amount,
-        'business_date': business_date or timezone.localdate(),
+        'business_date': business_date or current_business_date(),
     })[0]
 
 
@@ -457,7 +458,7 @@ def create_commercial_sale(package, *, payment_method, member=None, guest_name='
                     from core.services.posting.context import PostingContext
                     from core.services.posting.order_payments import collect
                     payment = collect(order, PostingContext(
-                        actor=actor, business_date=timezone.localdate(sale_at),
+                        actor=actor, business_date=current_business_date(sale_at),
                         idempotency_key=f'internet-sale:{idempotency_key}:payment',
                         channel='internet-sale',
                     ), charged_price, method)
@@ -486,5 +487,5 @@ def record_payment_reversal_adjustment(revenue_share, *, payment=None, kind='rev
         'gross_delta_syp': -revenue_share.gross_amount_syp,
         'partner_delta_syp': -revenue_share.partner_amount_syp,
         'hub_delta_syp': -revenue_share.hub_amount_syp,
-        'business_date': business_date or timezone.localdate(),
+        'business_date': business_date or current_business_date(),
     })[0]

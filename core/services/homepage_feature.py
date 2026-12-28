@@ -19,12 +19,14 @@ class PublicHero:
     image_alt: str = ''
     starts_at: datetime | None = None
     is_ongoing: bool = False
+    accepts_requests: bool = False
 
 
 def source_hero(item, kind):
     return PublicHero(title=item.title, url=item.url, source_kind=kind,
                       image_url=item.image_url, image_alt=item.image_alt,
-                      starts_at=item.starts_at, is_ongoing=getattr(item, 'is_ongoing', False))
+                      starts_at=item.starts_at, is_ongoing=getattr(item, 'is_ongoing', False),
+                      accepts_requests=getattr(item, 'accepts_requests', False))
 
 
 def resolve_homepage_feature(*, now, fallback_event=None, preview_feature=None):
@@ -51,7 +53,9 @@ def resolve_homepage_feature(*, now, fallback_event=None, preview_feature=None):
                     if popup:
                         hero = source_hero(popup_item(popup), 'participation')
                 elif feature.source_kind == 'evergreen':
-                    hero = PublicHero(title='هَبّ السويداء', url=reverse('public_event_list'), source_kind='evergreen')
+                    hero = PublicHero(title='هَبّ السويداء', url=(
+                        reverse('public_event_list') if fallback_event else '#visit'
+                    ), source_kind='evergreen')
                 if hero is not None:
                     image_url = ''
                     if feature.image_id and feature.image.is_active and feature.image.media_type in {'image', 'gif'}:
