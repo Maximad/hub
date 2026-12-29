@@ -4,8 +4,17 @@
 <section class="hub-section hub-card">
   <h2 class="hub-page-header__title">جلسة #{{ session.id }}</h2>
   {% for message in messages %}<p class="hub-badge hub-badge-info">{{ message }}</p>{% endfor %}
-  {% include "staff/_internet_session_recovery.html" %}
-  {% if session.status == 'active' %}
+  {% if session.manual_start_key %}
+    <aside class="hub-card">إدارة يدوية · الإنهاء يوقف الحساب فقط. تأكّد من فصل جهاز الزبون عند المغادرة.
+      <a class="hub-button" href="{% url 'staff_internet' %}">مكتب الإنترنت</a>
+      {% if session.visit_id %}<a class="hub-button" href="{% url 'staff_cashier_order' session.visit.public_code %}">حساب الزيارة</a>{% endif %}
+    </aside>
+  {% else %}
+    {% include "staff/_internet_session_recovery.html" %}
+  {% endif %}
+  {% if session.status == 'active' and session.manual_start_key and session.entitlement_id %}
+    <p>تُحسب الدقائق من الرصيد أو الباقة عند الإنهاء.</p>
+  {% elif session.status == 'active' %}
     {% if preview and not preview.network_waiting %}
       <aside class="hub-card" role="status" aria-label="تقدير تكلفة الجلسة الجاري احتسابها">
         <strong>معاينة الإنهاء الآن — تكلفة متراكمة تقديرية غير نهائية: {{ preview.calculated_total }} ل.س</strong>
@@ -34,7 +43,7 @@
     <p><strong>التجاوز التشغيلي:</strong> {{ session.overrun_minutes }} دقيقة</p>
     <p><strong>الوقت المحسوب:</strong> {{ session.billable_minutes|default:"-" }} دقيقة</p>
     <p><strong>التكلفة المحسوبة بعد الإنهاء:</strong> {% if session.status == 'active' %}لم تُعتمد بعد — راجع التقدير أعلاه{% else %}{{ session.calculated_total_syp }} ل.س{% endif %}</p>
-    <p><strong>المبلغ اليدوي:</strong> {{ session.manual_total_syp|default:'-' }}</p>
+    <p><strong>المبلغ اليدوي:</strong> {{ session.manual_total_syp|default_if_none:'-' }}</p>
     <p><strong>المبلغ المعتمد:</strong> {% if session.status == 'active' %}لم يُحدد بعد{% else %}{{ session.payable_total_syp }} ل.س{% endif %}</p>
     <p><strong>بدأها:</strong> {{ session.started_by|default:'-' }}</p>
     <p><strong>أنهاها:</strong> {{ session.ended_by|default:'-' }}</p>
@@ -45,11 +54,11 @@
   {% if session.is_overdue %}<p class="hub-badge hub-badge-danger">تجاوزت الجلسة الوقت المصرّح به وتحتاج إلى إيقاف يدوي.</p>{% endif %}
   <p><strong>سبب الإلغاء:</strong> {{ session.cancellation_reason|default:"-" }}</p>
   <p><strong>ملاحظات:</strong> {{ session.notes|default:'-' }}</p>
-  <details><summary>تفاصيل سجل الشبكة</summary><p>المزوّد: {{ session.get_network_provider_display }} — كود الوصول: {{ session.access_code|default:'-' }} — جلسة الشبكة: {{ session.network_session_id|default:'-' }} — MAC: {{ session.device_mac|default:'-' }} — IP: {{ session.ip_address|default:'-' }} — البروفايل: {{ session.bandwidth_profile|default:'-' }}</p></details>
+  {% if not session.manual_start_key %}<details><summary>تفاصيل سجل الشبكة</summary><p>المزوّد: {{ session.get_network_provider_display }} — كود الوصول: {{ session.access_code|default:'-' }} — جلسة الشبكة: {{ session.network_session_id|default:'-' }} — MAC: {{ session.device_mac|default:'-' }} — IP: {{ session.ip_address|default:'-' }} — البروفايل: {{ session.bandwidth_profile|default:'-' }}</p></details>{% endif %}
   <div class="hub-toolbar">
     {% if session.status == 'active' and recovery.billing_ready %}<a class="hub-button hub-button-primary" href="{% url 'staff_internet_end' session.id %}">إنهاء الجلسة</a>{% endif %}
     {% if session.linked_order %}<a class="hub-button" href="{% url 'staff_cashier_order' session.linked_order.public_code %}">فتح طلب الكاشير</a>{% endif %}
-    {% if can_cancel_sessions and session.status == 'active' %}<form class="hub-form-section" method="post" action="{% url 'staff_internet_cancel' session.id %}" onsubmit="return confirm('إلغاء الجلسة؟');">{% csrf_token %}<input name="cancellation_reason" placeholder="سبب الإلغاء" required><button class="hub-button" type="submit">إلغاء</button></form>{% endif %}
+    {% if can_cancel_sessions and session.status == 'active' and not session.manual_start_key %}<form class="hub-form-section" method="post" action="{% url 'staff_internet_cancel' session.id %}" onsubmit="return confirm('إلغاء الجلسة؟');">{% csrf_token %}<input name="cancellation_reason" placeholder="سبب الإلغاء" required><button class="hub-button" type="submit">إلغاء</button></form>{% endif %}
   </div>
 </section>
 {% if ledger_entries %}<section class="hub-section"><h3>حركات رصيد العضو</h3><div class="hub-table-wrap"><table class="hub-table"><tr><th>الوقت</th><th>النوع</th><th>الدقائق</th><th>ملاحظات</th></tr>{% for entry in ledger_entries %}<tr><td>{{ entry.created_at }}</td><td>{{ entry.change_type }}</td><td>{{ entry.minutes_delta }}</td><td>{{ entry.notes }}</td></tr>{% endfor %}</table></div></section>{% endif %}

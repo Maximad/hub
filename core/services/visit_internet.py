@@ -325,6 +325,8 @@ def _metered_order_note(session):
 
 
 def _enqueue_metered_disconnect(session, reason):
+    if session.manual_start_key:
+        return
     return enqueue_session_network_operation(
         session,
         InternetSessionNetworkOperation.Operation.DISCONNECT,
@@ -334,7 +336,7 @@ def _enqueue_metered_disconnect(session, reason):
 
 
 @transaction.atomic
-def finalize_visit_metered_session(session, *, actor=None, at=None):
+def finalize_visit_metered_session(session, *, actor=None, at=None, manual_total=None, override_reason=None):
     """End a package-less metered session and materialize its charge on the visit."""
     # Nullable provenance relations are useful for the billing/order work below,
     # but PostgreSQL cannot apply FOR UPDATE to the nullable side of their outer
@@ -382,13 +384,14 @@ def finalize_visit_metered_session(session, *, actor=None, at=None):
         return session
 
     settings_obj = get_system_settings()
-    session = finalize_internet_session(session, actor, ended_at=ended_at)
+    session = finalize_internet_session(session, actor, ended_at=ended_at,
+                                        manual_total=manual_total, override_reason=override_reason)
     total = int(session.payable_total_syp or 0)
 
     if total > 0:
-        if not settings_obj.auto_create_order_for_metered_sessions:
+        if not settings_obj.auto_create_order_for_metered_sessions and not session.manual_start_key:
             raise ValidationError('الفوترة التلقائية للإنترنت حسب الوقت غير مفعلة.')
-        product = settings_obj.internet_service_product
+        product = session.manual_service_product or settings_obj.internet_service_product
         if product is None:
             raise ValidationError('منتج خدمة الإنترنت غير مضبوط حالياً.')
         if not session.visit_id:

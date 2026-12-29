@@ -12,7 +12,11 @@
       <a href="{% url 'current_visit' %}#customer-orders">طلباتي</a>
     </nav>
   {% endif %}
-  {% if internet_self_service_enabled %}<section class="hub-card" id="internet"><h2>الإنترنت</h2>
+  {% if manual_desk %}
+    {% if not visit_internet_navigation_enabled %}
+      <a class="hub-button hub-button-secondary" href="{% url 'wifi_entry' %}">طلب الإنترنت من الموظف</a>
+    {% endif %}
+  {% elif internet_self_service_enabled %}<section class="hub-card" id="internet"><h2>الإنترنت</h2>
   {% for package in internet_packages %}<article class="hub-card"><h3>{{ package.name_ar }}</h3>{% if package.description_ar %}<p>{{ package.description_ar }}</p>{% endif %}<p><strong>{{ package.customer_price_syp }} ل.س</strong>{% if member_context and package.customer_price_syp != package.price_syp %} — سعر العضو{% endif %}</p><form method="post" action="{% url 'visit_internet_start' %}">{% csrf_token %}<input type="hidden" name="package" value="{{ package.public_code }}"><input type="hidden" name="table" value="{{ table.qr_token }}"><input type="hidden" name="request_key" value="{{ internet_request_key }}:{{ package.public_code }}"><button class="hub-button hub-button-primary" type="submit">ابدأ الآن</button></form></article>{% empty %}<p>لا توجد باقات متاحة حالياً.</p>{% endfor %}</section>{% endif %}
   {% if member_context %}<aside class="hub-card" aria-label="حالة العضوية">
     <strong>عضويتك مفعّلة</strong> — مرحباً، {{ member_context.member.name_ar }}<br>

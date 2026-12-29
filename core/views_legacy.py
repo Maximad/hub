@@ -1860,6 +1860,9 @@ def staff_internet_sale(request):
 @login_required
 def staff_internet_start(request):
     _assert_staff_capability(request.user, 'members/internet')
+    from core.services.manual_internet import desk_enabled
+    if desk_enabled():
+        return redirect('staff_internet')
     if request.method != 'POST':
         return redirect('staff_internet')
     settings_obj = get_system_settings()
@@ -1985,6 +1988,9 @@ def staff_internet_session(request, session_id):
 def staff_internet_end(request, session_id):
     _assert_staff_capability(request.user, 'members/internet')
     session = get_object_or_404(InternetSession.objects.select_related('member', 'package'), pk=session_id)
+    if session.manual_start_key or (session.entitlement_id and session.network_provider == 'manual'):
+        from core.views.manual_internet import end_session
+        return end_session(request, session)
     if request.method != 'POST':
         return render(request, 'staff/internet_end.html', {
             'session': session,
@@ -2067,6 +2073,9 @@ def staff_internet_cancel(request, session_id):
     if request.method != 'POST':
         return redirect('staff_internet_session', session_id=session_id)
     session = get_object_or_404(InternetSession, pk=session_id)
+    if session.manual_start_key or (session.entitlement_id and session.network_provider == 'manual'):
+        messages.error(request, 'أنه الجلسة لتسوية الدقائق. صحّح وقت الإنهاء أو الفاتورة عند الحاجة.')
+        return redirect('staff_internet_end', session_id=session_id)
     if session.status == InternetSession.Status.ACTIVE:
         reason = request.POST.get('cancellation_reason', '').strip()
         if not reason:

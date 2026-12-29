@@ -1,0 +1,46 @@
+{% load hub_numbers %}
+<section class="hub-card current-visit__internet" id="internet" aria-label="جلسة الإنترنت">
+  <h2>جلسة الإنترنت</h2>
+  {% if manual_row and active_internet_session.manual_start_key %}
+    <strong>الجلسة #{{ active_internet_session.pk }} · {{ active_internet_session.package.name_ar|default:active_internet_session.get_billing_mode_display }}</strong>
+    <p>بدأت {{ active_internet_session.effective_started_at|date:"H:i" }} · الوقت المنقضي {{ manual_row.elapsed }} دقيقة</p>
+    {% if manual_row.quote %}
+      <p>سعر الساعة {{ manual_row.quote.rate|format_syp }} · تقدير حتى الآن <strong>{{ manual_row.quote.calculated_total_syp|format_syp }}</strong></p>
+    {% elif manual_row.overdue %}
+      <p role="alert">انتهى الوقت المتاح. أنهِ الجلسة وراجع الموظف للتجديد.</p>
+    {% elif manual_row.remaining != None %}
+      <p role="status">المتبقي {{ manual_row.remaining }} دقيقة · حتى {{ active_internet_session.authorized_until|date:"H:i" }}</p>
+    {% endif %}
+    <p>إيقاف الفوترة لا يفصل جهازك عن الشبكة. افصل الجهاز عند الانتهاء.</p>
+    <form method="post" action="{% url 'visit_internet_session_stop' active_internet_session.public_code %}">{% csrf_token %}
+      <button class="hub-button hub-button-primary" type="submit">إنهاء الجلسة وإيقاف الوقت</button>
+    </form>
+    <a class="hub-button" href="{% url 'current_visit' %}#internet">تحديث الوقت</a>
+  {% elif active_internet_session %}
+    <p>توجد جلسة سابقة. راجع الموظف قبل بدء جلسة أخرى.</p>
+  {% elif manual_requests and fast_approval_state == 'pending' %}
+    <strong role="status">طلبك #{{ fast_approval_reference }} بانتظار الموظف</strong>
+    <p>أرِ الموظف رقم الطلب وجرّب الاتصال معه. لم يبدأ احتساب الوقت.</p>
+    <a class="hub-button" href="{% url 'current_visit' %}#internet">تحديث الحالة</a>
+  {% elif manual_requests and fast_approval_state != 'rejected' %}
+    <p>اختر الباقة أو وقت الاستخدام مع الموظف. يبدأ الحساب بعد تأكيد عمل الإنترنت فقط.</p>
+    {% if internet_metered_rate_syp and system_settings.internet_metered_enabled %}
+      <p>سعر الساعة {{ internet_metered_rate_syp|format_syp }} · التقريب كل {{ system_settings.default_rounding_increment_minutes }} دقيقة
+        {% if system_settings.default_minimum_minutes %} · الحد الأدنى {{ system_settings.default_minimum_minutes }} د{% endif %}
+        {% if system_settings.default_minimum_charge_syp %} · أقل مبلغ {{ system_settings.default_minimum_charge_syp|format_syp }}{% endif %}
+        {% if system_settings.default_free_grace_minutes %} · سماح {{ system_settings.default_free_grace_minutes }} د{% endif %}
+        {% if system_settings.default_daily_cap_syp %} · سقف الجلسة {{ system_settings.default_daily_cap_syp|format_syp }}{% endif %}</p>
+    {% endif %}
+    <form method="post" class="hub-form" action="{% url 'wifi_entry' %}">{% csrf_token %}
+      <input type="hidden" name="wifi_action" value="request_fast_approval">
+      <input type="hidden" name="next" value="current_visit">
+      {% if internet_identity_required %}
+        <label>الاسم<input class="hub-input" name="guest_name" maxlength="120" autocomplete="name" required></label>
+        <label>رقم الهاتف<input class="hub-input" name="guest_phone" maxlength="30" type="tel" autocomplete="tel" required></label>
+      {% endif %}
+      <button class="hub-button hub-button-primary" type="submit">طلب الإنترنت من الموظف</button>
+    </form>
+  {% else %}
+    <p>راجع الموظف لاختيار الخدمة وتأكيد الاتصال. لم يبدأ احتساب الوقت.</p>
+  {% endif %}
+</section>

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}طلب الإنترنت{% endblock %}
+{% block body_class %}guest-internet-request{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/manual_internet.css' %}">{% endblock %}
+{% block content %}
+  {% include "menu/_manual_access.html" %}
+  <a class="hub-button" href="{% url 'menu_public' %}">العودة إلى المنيو</a>
+{% endblock %}

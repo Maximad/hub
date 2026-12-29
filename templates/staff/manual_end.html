@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load static hub_numbers %}
+{% block title %}إنهاء جلسة الإنترنت{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/manual_internet.css' %}">{% endblock %}
+{% block content %}
+<div class="manual-desk desk-box desk-end" dir="rtl">
+  <h1>إنهاء جلسة #{{ session.pk }}</h1>
+  <strong>{{ session.member.name_ar|default:session.display_guest_name|default:"زائر" }} · {{ session.visit.table|default:"" }} {{ session.package.name_ar|default:session.get_billing_mode_display }}</strong>
+  <p>بدأت {{ session.effective_started_at|date:"d/m H:i" }} · {{ row.elapsed }} دقيقة حتى فتح الصفحة</p>
+  {% if row.quote %}<p class="desk-note">التقدير {{ row.quote.calculated_total_syp|format_syp }} مقابل {{ row.quote.billable_minutes }} دقيقة محسوبة. يُضاف المبلغ النهائي لحساب الزيارة عند التأكيد.</p>
+  {% elif session.entitlement_id %}<p>تُسوّى الباقة من الرصيد دون بيعها مرة أخرى. الوقت غير المستخدم في باقة الجلسة الواحدة لا يُستردّ.</p>
+  {% else %}<p>دون رسوم.</p>{% endif %}
+  <form method="post" class="hub-form">{% csrf_token %}{{ form.non_field_errors }}
+    {% if manager and session.manual_start_key %}
+      <details{% if form.errors %} open{% endif %}><summary>تصحيح بسبب انقطاع أو خطأ</summary>
+        <p>اترك الحقول فارغة لاعتماد الوقت الحالي. يلزم ذكر السبب لأي تصحيح.</p>
+        <div class="desk-fields">{{ form.at.as_field_group }}{% if row.quote %}{{ form.total.as_field_group }}{% endif %}{{ form.reason.as_field_group }}</div>
+      </details>
+    {% endif %}
+    <p>إيقاف الفوترة لا يفصل الجهاز. تابع مع الزبون بعد الإنهاء.</p>
+    <div class="desk-actions"><button class="hub-button hub-button-primary" type="submit">تأكيد الإنهاء</button><a class="hub-button" href="{% url 'staff_internet' %}">رجوع</a></div>
+  </form>
+</div>
+{% endblock %}

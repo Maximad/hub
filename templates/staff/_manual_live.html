@@ -1,0 +1,66 @@
+{% load hub_numbers %}
+<div data-manual-panel>
+  <div class="desk-stats">
+    <div><span>طلبات تنتظر</span><strong>{{ pending|length }}</strong></div>
+    <div><span>جلسات جارية</span><strong>{{ rows|length }}</strong></div>
+    <div{% if soon_count %} class="desk-alert"{% endif %}><span>تنتهي خلال ٥ د</span><strong>{{ soon_count }}</strong></div>
+    <div{% if due_count or review %} class="desk-alert"{% endif %}><span>تحتاج متابعة</span><strong>{{ due_count|add:review.count }}</strong></div>
+  </div>
+  <div class="desk-line">
+    <small data-manual-time>آخر تحديث {{ now|date:"H:i:s" }}</small>
+    <button type="button" class="hub-button" data-refresh hidden>تحديث الآن</button>
+  </div>
+  {% if pending %}
+    <h2>طلبات الزبائن</h2>
+    {% for device in pending %}
+      <article class="desk-row">
+        <div><strong>طلب #{{ device.pk }} · زيارة #{{ device.visit_id }}</strong>
+          <p>{{ device.visit.table|default:"" }} {{ device.visit.member.name_ar|default:device.visit.guest_name }} · {{ device.fast_internet_requested_at|date:"H:i" }}</p>
+        </div>
+        <div class="desk-actions">
+          <a class="hub-button hub-button-primary" href="?request={{ device.pk }}#start">اختيار الخدمة</a>
+          <form method="post" action="{% url 'staff_fast_internet_approval' device.pk %}">{% csrf_token %}
+            <button type="submit" class="hub-button" name="decision" value="rejected">رفض</button>
+          </form>
+        </div>
+      </article>
+    {% endfor %}
+  {% endif %}
+  <h2>الجلسات الجارية</h2>
+  {% for row in rows %}{% with s=row.session %}
+    <article class="desk-row{% if row.overdue or row.soon %} desk-alert{% endif %}">
+      <div>
+        <strong><a href="{% url 'staff_internet_session' s.pk %}">#{{ s.pk }} · {{ s.member.name_ar|default:s.display_guest_name|default:"زائر" }}</a></strong>
+        <p>{{ s.visit.table|default:"" }} {% if s.visit %}زيارة #{{ s.visit_id }} · {% endif %}{{ s.package.name_ar|default:s.get_billing_mode_display }}</p>
+        <small>بدأت {{ s.effective_started_at|date:"H:i" }} · {{ row.elapsed }} دقيقة</small>
+      </div>
+      <div>
+        {% if row.overdue %}<strong role="alert">انتهى الوقت المسموح</strong><p>تابع مع الزبون الآن.</p>
+        {% elif row.remaining != None %}<strong>متبقي {{ row.remaining }} دقيقة</strong><p>حتى {{ s.authorized_until|date:"H:i" }}</p>
+        {% elif row.quote.pending %}لم يبدأ الاحتساب
+        {% elif row.quote %}<strong>{{ row.quote.calculated_total_syp|format_syp }}</strong><p>تقدير · {{ row.quote.billable_minutes }} دقيقة محسوبة</p>
+        {% else %}{{ s.get_billing_mode_display }}{% endif %}
+      </div>
+      <div class="desk-actions">
+        {% if s.visit %}<a class="hub-button" href="{% url 'staff_cashier_order' s.visit.public_code %}">الحساب</a>{% endif %}
+        <a class="hub-button hub-button-primary" href="{% url 'staff_internet_end' s.pk %}">إنهاء</a>
+      </div>
+    </article>
+  {% endwith %}{% empty %}<p class="desk-empty">لا توجد جلسات جارية. ابدأ بعد التأكد من الاتصال مع الزبون.</p>{% endfor %}
+  {% if review %}
+    <h2>انتهت الفوترة · متابعة يدوية</h2>
+    <p>اطلب من الزبون فصل جهازه عند المغادرة. تسجيل المتابعة لا يسجّل دفعة ولا يفصل الشبكة.</p>
+    {% for s in review %}
+      <article class="desk-row">
+        <div><strong>#{{ s.pk }} · {{ s.member.name_ar|default:s.display_guest_name|default:"زائر" }}</strong>
+          <p>{{ s.visit.table|default:"" }} · انتهت {{ s.ended_at|date:"d/m H:i" }}</p></div>
+        <div class="desk-actions">
+          {% if s.visit %}<a class="hub-button" href="{% url 'staff_cashier_order' s.visit.public_code %}">الحساب #{{ s.visit_id }}</a>{% endif %}
+          <form method="post" action="{% url 'manual_internet_review' s.pk %}">{% csrf_token %}
+            <button class="hub-button" type="submit">تمّت المتابعة</button>
+          </form>
+        </div>
+      </article>
+    {% endfor %}
+  {% endif %}
+</div>

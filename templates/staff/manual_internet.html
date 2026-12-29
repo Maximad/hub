@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load static hub_numbers %}
+{% block title %}مكتب الإنترنت{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/manual_internet.css' %}">{% endblock %}
+{% block content %}
+<div class="manual-desk" dir="rtl">
+  <header class="desk-line">
+    <div><small>إدارة يدوية</small><h1>مكتب الإنترنت</h1></div>
+    <div class="desk-actions">
+      {% if manager %}<a class="hub-button" href="{% url 'manual_internet_settings' %}">الأسعار والباقات</a>{% endif %}
+      <a class="hub-button hub-button-primary" href="#start">+ بدء جلسة</a>
+    </div>
+  </header>
+  <p>يتابع هَبّ الفوترة فقط. تحقّق من الاتصال مع الزبون عند البدء واطلب منه فصل جهازه عند المغادرة.</p>
+  {% if form.errors %}<a href="#start" class="desk-alert desk-note" role="alert">لم تبدأ جلسة جديدة. راجع البيانات أدناه.</a>{% endif %}
+  <p role="status" data-manual-status hidden></p>
+  {% include "staff/_manual_live.html" %}
+  <section id="start" class="desk-box">
+    <h2>بدء جلسة</h2>
+    {% if form.credential_id.value %}<p class="desk-note">طلب #{{ form.credential_id.value }} · لا تغيّر حساب الزيارة. <a href="{% url 'staff_internet' %}#start">إلغاء الاختيار</a></p>{% endif %}
+    <form method="post" class="hub-form" action="{% url 'staff_internet' %}#start" data-manual-start>
+      {% csrf_token %}{{ form.key }}{{ form.rate }}{{ form.credential_id }}
+      {{ form.non_field_errors }}{{ form.key.errors }}{{ form.rate.errors }}{{ form.credential_id.errors }}
+      <div class="desk-fields">
+        {% for field in form.visible_fields %}{% if field.name != 'confirmed' %}
+          <div data-field="{{ field.name }}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+        {% endif %}{% endfor %}
+      </div>
+      {% if meter_ready %}
+        <p data-pricing="meter" class="desk-note">الساعة {{ policy.default_rate_per_hour_syp|format_syp }} · الحد الأدنى {{ policy.default_minimum_minutes }} د · التقريب كل {{ policy.default_rounding_increment_minutes }} د · سماح {{ policy.default_free_grace_minutes }} د{% if policy.default_minimum_charge_syp %} · أقل مبلغ {{ policy.default_minimum_charge_syp|format_syp }}{% endif %}{% if policy.default_daily_cap_syp %} · سقف الجلسة {{ policy.default_daily_cap_syp|format_syp }}{% endif %}</p>
+      {% else %}<p>الفوترة حسب الوقت غير متاحة حتى ضبط السعر ومنتج الخدمة.</p>{% endif %}
+      <p data-pricing="package">تُضاف الباقة إلى حساب الكاشير مرة واحدة. للرصيد القابل لإعادة الاستخدام سجّل هاتف الزائر.</p>
+      <p data-pricing="membership">اختر العضو. تُخصم الدقائق من اشتراكه الفعّال عند الإنهاء دون فاتورة إضافية.</p>
+      <p data-pricing="pass">لرصيد العضوية، اختر العضو نفسه وأدخل رمز الرصيد. تُخصم الدقائق عند الإنهاء.</p>
+      <label class="desk-check">{{ form.confirmed }} {{ form.confirmed.label }}</label>{{ form.confirmed.errors }}
+      <button class="hub-button hub-button-primary" type="submit">تأكيد الاتصال وبدء الجلسة</button>
+    </form>
+  </section>
+  <section class="desk-box" id="passes">
+    <h2>القسائم وأرصدة العضوية</h2>
+    <form class="desk-line" method="get" action="#passes">
+      <input class="hub-input" name="q" value="{{ query }}" placeholder="الاسم أو الهاتف أو رمز القسيمة" aria-label="بحث في الأرصدة">
+      <button type="submit" class="hub-button">بحث</button>
+      {% if query %}<a href="?q=#passes">مسح</a>{% endif %}
+    </form>
+    {% for e in grants %}
+      <article class="desk-row">
+        <div><strong>{{ e.member.name_ar|default:e.guest_name|default:"زائر" }} · {{ e.package.name_ar|default:e.get_access_mode_display }}</strong>
+          <p>رمز الرصيد <bdi>{{ e.access_code }}</bdi>{% if e.valid_until %} · حتى {{ e.valid_until|date:"d/m H:i" }}{% endif %}</p>
+          {% if e.access_mode == 'membership_credit' %}<small>رصيد العضوية {{ e.subscription.remaining_internet_minutes }} دقيقة</small>
+          {% elif e.minutes_remaining != None %}<small>غير مستهلك {{ e.minutes_remaining }} دقيقة قبل حجز الجلسات الجارية</small>{% endif %}</div>
+        <a class="hub-button" href="?pass={{ e.pk }}#start">اختيار الرصيد</a>
+      </article>
+    {% empty %}<p>لا توجد أرصدة مطابقة.</p>{% endfor %}
+    {% if grants.has_previous %}<a href="?q={{ query|urlencode }}&page={{ grants.previous_page_number }}#passes">السابق</a>{% endif %}
+    {% if grants.has_next %}<a href="?q={{ query|urlencode }}&page={{ grants.next_page_number }}#passes">التالي</a>{% endif %}
+  </section>
+  <section id="history" class="desk-box">
+    <h2>سجل الجلسات اليدوية</h2>
+    {% for s in history %}
+      <article class="desk-row">
+        <div><strong><a href="{% url 'staff_internet_session' s.pk %}">#{{ s.pk }} · {{ s.member.name_ar|default:s.display_guest_name|default:"زائر" }}</a></strong>
+          <p>{{ s.ended_at|date:"d/m H:i" }} · {{ s.duration_minutes }} دقيقة</p>
+          {% if s.entitlement_id %}{{ s.package.name_ar|default:"رصيد" }}{% if s.overrun_minutes %} · تجاوز {{ s.overrun_minutes }} د{% endif %}
+          {% else %}{{ s.payable_total_syp|format_syp }}{% endif %}
+        </div>
+        {% if s.visit %}<a class="hub-button" href="{% url 'staff_cashier_order' s.visit.public_code %}">حساب الزيارة #{{ s.visit_id }}</a>{% endif %}
+      </article>
+    {% empty %}<p>لا توجد جلسات منتهية.</p>{% endfor %}
+    {% if history.has_previous %}<a href="?history={{ history.previous_page_number }}#history">السابق</a>{% endif %}
+    {% if history.has_next %}<a href="?history={{ history.next_page_number }}#history">التالي</a>{% endif %}
+  </section>
+</div>
+<script src="{% static 'js/manual_internet.js' %}" defer></script>
+{% endblock %}

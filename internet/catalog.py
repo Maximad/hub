@@ -188,6 +188,9 @@ def fulfill_internet_items_for_order(order, *, credential=None):
     pairs = _internet_items(order)
     if not pairs:
         return []
+    from core.services.manual_internet import desk_enabled
+    if desk_enabled():
+        raise ValidationError('تُفعّل الباقات لدى الموظف بعد التأكد من الاتصال.')
 
     if not self_service_enabled(get_system_settings()):
         raise ValidationError('خدمة الإنترنت الذاتية غير متاحة حالياً.')

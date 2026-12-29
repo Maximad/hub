@@ -336,7 +336,8 @@ def end_usage_session(session, *, actor=None, at=None):
         return session
     at = at or timezone.now()
     seconds = max((at - session.effective_started_at).total_seconds(), 0)
-    minutes = int((seconds + 59) // 60)
+    from math import ceil
+    minutes = ceil(seconds / 60)
     session.ended_at = session.end_time = at
     session.actual_duration_minutes = session.duration_minutes = minutes
     session.status = session.Status.ENDED
@@ -412,7 +413,7 @@ def snapshot_revenue_share(entitlement, business_date=None, share_percent=None):
 
 
 def create_commercial_sale(package, *, payment_method, member=None, guest_name='', guest_phone='',
-                           subscription=None, actor=None, idempotency_key, visit=None):
+                           subscription=None, actor=None, idempotency_key, visit=None, manual=False):
     """Commit checkout once, then provision as an independently retryable side effect."""
     sale_at = timezone.now()
     with transaction.atomic():
@@ -473,7 +474,8 @@ def create_commercial_sale(package, *, payment_method, member=None, guest_name='
         # touch a network backend. Repeated checkout resolves to the same logical job.
         from core.models import InternetNetworkOperation
         from core.services.network_operations import enqueue_network_operation
-        enqueue_network_operation(entitlement, InternetNetworkOperation.Operation.PROVISION)
+        if not manual:
+            enqueue_network_operation(entitlement, InternetNetworkOperation.Operation.PROVISION)
     return entitlement
 
 

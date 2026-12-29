@@ -17,10 +17,10 @@ MESSAGE = 'الإنترنت السريع يحتاج موافقة الموظف ل
 
 def approval_required():
     # Do not use the per-process settings cache for an access-control switch.
-    value = SystemSetting.objects.order_by('-updated_at', '-pk').values_list(
-        'fast_internet_staff_approval_required', flat=True,
+    flags = SystemSetting.objects.order_by('-updated_at', '-pk').values_list(
+        'fast_internet_staff_approval_required', 'manual_internet_enabled',
     ).first()
-    return True if value is None else value
+    return True if flags is None else any(flags)
 
 
 
@@ -164,7 +164,12 @@ def request_approval(*, visit, credential, guest_name='', guest_phone='', member
     if current.fast_internet_approval == APPROVAL.PENDING:
         if not _expire_locked(current, at=timezone.now(), reason='timeout_or_business_day_rollover'):
             return current
-    if current.fast_internet_approval in {APPROVAL.APPROVED, APPROVAL.REJECTED}:
+    if current.fast_internet_approval == APPROVAL.APPROVED:
+        from core.services.manual_internet import desk_enabled
+        from core.services.visit_internet_devices import active_browser_session
+        if not desk_enabled() or active_browser_session(current):
+            return current
+    if current.fast_internet_approval == APPROVAL.REJECTED:
         return current
     current.fast_internet_approval = APPROVAL.PENDING
     current.fast_internet_requested_at = timezone.now()
