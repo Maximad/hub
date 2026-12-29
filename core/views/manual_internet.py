@@ -17,6 +17,7 @@ from core.internet_billing import can_override_session_total
 from core.models import ActivityLog, InternetPackage, InternetSession, Member, Product, SystemSetting
 from core.services.fast_internet_approval import pending_approvals_queryset
 from core.services.internet_access import end_usage_session
+from core.services.internet_internal_access import INTERNAL_ORIGINS
 from core.services.manual_internet import (
     desk_enabled, finish_manual_session, meter_ready, open_visits, packages, passes,
     session_row, start_manual_session,
@@ -220,9 +221,19 @@ class PolicyForm(forms.ModelForm):
         if data.get('manual_internet_enabled'):
             if data.get('customer_internet_self_service_enabled') and not data.get('customer_visits_enabled'):
                 self.add_error('customer_internet_self_service_enabled', 'لتلقّي الطلبات فعّل جلسات الزبائن أيضاً.')
+            # Private owner/team access has no customer bill to settle. Keep
+            # guarding every customer session, including unbound walk-ins.
             if not self.instance.manual_internet_enabled and InternetSession.objects.filter(
                     status='active', session_type=InternetSession.SessionType.INTERNET,
-                    manual_start_key__isnull=True).exists():
+                    manual_start_key__isnull=True).exclude(
+                        billing_mode=InternetSession.BillingMode.PREPAID,
+                        entitlement__origin_type__in=INTERNAL_ORIGINS,
+                        entitlement__access_mode=InternetPackage.AccessMode.UNLIMITED,
+                        entitlement__member__isnull=True, entitlement__visit__isnull=True,
+                        entitlement__order__isnull=True, entitlement__payment__isnull=True,
+                        entitlement__subscription__isnull=True, member__isnull=True, visit__isnull=True,
+                        linked_order__isnull=True, linked_payment__isnull=True,
+                    ).exists():
                 raise ValidationError('أنه جلسات الإنترنت السابقة قبل تفعيل النمط اليدوي.')
             if not (data.get('allow_guest_internet_sessions') or data.get('allow_member_internet_sessions')):
                 raise ValidationError('اختر جلسات الأعضاء أو الزوار على الأقل.')

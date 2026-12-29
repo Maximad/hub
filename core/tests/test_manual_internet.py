@@ -303,6 +303,29 @@ class ManualInternetTests(TestCase):
         self.assertEqual(s.payable_total_syp, 1500)
         self.assertEqual(ActivityLog.objects.get(action='internet.manual_ended').details['reason'], 'انقطاع')
 
+    def test_switch_preserves_private_access_but_blocks_customer_sessions(self):
+        from core.models import InternetEntitlement
+        from core.services.internet_internal_access import INTERNAL_ORIGINS
+
+        self.policy.manual_internet_enabled = False
+        self.policy.save()
+        for origin in INTERNAL_ORIGINS:
+            grant = InternetEntitlement.objects.create(origin_type=origin, access_mode='unlimited',
+                                                       status='active', activation_policy='manual')
+            InternetSession.objects.create(entitlement=grant, billing_mode='prepaid', start_time=timezone.now())
+        url = reverse('manual_internet_settings')
+        data = dict(manual_internet_enabled='on', allow_guest_internet_sessions='on',
+                    default_rate_per_hour_syp=6000, default_minimum_minutes=0,
+                    default_rounding_increment_minutes=15, default_minimum_charge_syp=0, default_free_grace_minutes=0)
+        walk_in = InternetSession.objects.create(start_time=timezone.now(), billing_mode='open_metered')
+        self.assertContains(self.client.post(url, data), 'أنه جلسات الإنترنت السابقة')
+        walk_in.status = 'ended'
+        walk_in.save()
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertFalse(self.client.get(self.desk).context['rows'])
+        self.assertEqual(InternetSession.objects.filter(status='active').count(), len(INTERNAL_ORIGINS))
+        self.assertFalse(Order.objects.exists())
+
     def test_configuration_opt_in_and_package_editor(self):
         self.policy.manual_internet_enabled = False
         self.policy.internet_service_product = None

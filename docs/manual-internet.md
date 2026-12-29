@@ -7,7 +7,7 @@ The venue can keep its existing Cudy Wi-Fi and upstream connection. A cashier wi
 ## Manager setup
 
 1. Deploy the application with migration `core.0065_manual_internet_desk` and its static assets. The switch defaults to off. Applying the migration alone leaves the existing workflow selected.
-2. Finish any existing internet sessions before switching. In **الإنترنت**, choose **إعداد الإدارة اليدوية** at `/staff/internet/manual/settings/`. A manager with owner or admin privileges can change the policy and packages.
+2. Finish any existing customer internet sessions before switching. Standalone unlimited owner and team grants stay open and separate from the customer desk. In **الإنترنت**, choose **إعداد الإدارة اليدوية** at `/staff/internet/manual/settings/`. A manager with owner or admin privileges can change the policy and packages.
 3. Enable **إدارة الإنترنت يدوياً من هَبّ** and choose whether to serve guests, members or both. Decide if the cashier needs a guest phone number. Save the current prices before accepting customers.
 4. For hourly use, enable metering, enter the hourly SYP rate and choose any grace period, minimum minutes, rounding increment, minimum charge and session cap. A blank product selection creates a dedicated service item hidden from the menu and POS. Existing sessions keep their original price rules and service item.
 5. For prepaid time, choose **الأسعار والباقات** → **إضافة باقة**. Review any existing packages before selling. Use a single timed session for a one-visit pass. Use a minute balance for time the customer can reuse. For a validity period, enter both its value and unit. Only offer prices and services approved for the venue.
